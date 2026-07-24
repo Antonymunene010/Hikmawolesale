@@ -1,0 +1,195 @@
+// Prisma Schema for Hikma Wholesalers System
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  COUNTER
+  STORE
+  DELIVERY
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  PACKED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  CREDIT
+}
+
+enum PaymentMethod {
+  CASH
+  MPESA
+  CREDIT
+}
+
+enum OrderType {
+  WALK_IN
+  PHONE
+}
+
+enum LedgerType {
+  CHARGE
+  PAYMENT
+}
+
+enum DeliveryStatus {
+  ASSIGNED
+  IN_TRANSIT
+  DELIVERED
+  FAILED
+}
+
+model User {
+  id           String        @id @default(uuid())
+  name         String
+  email        String        @unique
+  phone        String
+  passwordHash String
+  role         Role          @default(COUNTER)
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  createdOrders     Order[]       @relation("CreatedBy")
+  assignedDeliveries Order[]      @relation("AssignedDelivery")
+  deliveryLogs      DeliveryLog[] @relation("DeliveryStaff")
+}
+
+model Customer {
+  id            String         @id @default(uuid())
+  name          String
+  phone         String         @unique
+  email         String?
+  location      String
+  creditLimit   Float          @default(0.0)
+  creditBalance Float          @default(0.0)
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  orders        Order[]
+  payments      Payment[]
+  creditLedger  CreditLedger[]
+}
+
+model Product {
+  id            String      @id @default(uuid())
+  name          String
+  sku           String      @unique
+  category      String
+  unit          String      @default("piece") // e.g., carton, bag, piece, kg, box
+  buyingPrice   Float
+  sellingPrice  Float
+  stockQuantity Int         @default(0)
+  reorderLevel  Int         @default(10)
+  isActive      Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  orderItems    OrderItem[]
+}
+
+model Order {
+  id                 String        @id @default(uuid())
+  orderNumber        String        @unique
+  customerId         String?
+  customerName       String
+  customerPhone      String
+  createdById        String
+  assignedDeliveryId String?
+  status             OrderStatus   @default(PENDING)
+  paymentStatus      PaymentStatus @default(UNPAID)
+  paymentMethod      PaymentMethod @default(CASH)
+  orderType          OrderType     @default(WALK_IN)
+  totalAmount        Float
+  amountPaid         Float         @default(0.0)
+  notes              String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  deliveredAt        DateTime?
+
+  customer         Customer?     @relation(fields: [customerId], references: [id])
+  createdBy        User          @relation("CreatedBy", fields: [createdById], references: [id])
+  assignedDelivery User?         @relation("AssignedDelivery", fields: [assignedDeliveryId], references: [id])
+  items            OrderItem[]
+  payments         Payment[]
+  creditLedger     CreditLedger[]
+  deliveryLogs     DeliveryLog[]
+}
+
+model OrderItem {
+  id          String   @id @default(uuid())
+  orderId     String
+  productId   String
+  productName String
+  unit        String
+  quantity    Int
+  unitPrice   Float
+  totalPrice  Float
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+}
+
+model Payment {
+  id                 String        @id @default(uuid())
+  orderId            String?
+  customerId         String
+  amount             Float
+  method             PaymentMethod @default(CASH)
+  mpesaReceiptNumber String?
+  mpesaCheckoutId    String?
+  status             String        @default("COMPLETED") // PENDING, COMPLETED, FAILED
+  notes              String?
+  createdAt          DateTime      @default(now())
+
+  order        Order?        @relation(fields: [orderId], references: [id])
+  customer     Customer      @relation(fields: [customerId], references: [id])
+  creditLedger CreditLedger[]
+}
+
+model CreditLedger {
+  id             String     @id @default(uuid())
+  customerId     String
+  orderId        String?
+  paymentId      String?
+  type           LedgerType
+  amount         Float
+  runningBalance Float
+  description    String
+  createdAt      DateTime   @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id])
+  order    Order?    @relation(fields: [orderId], references: [id])
+  payment  Payment?  @relation(fields: [paymentId], references: [id])
+}
+
+model DeliveryLog {
+  id               String         @id @default(uuid())
+  orderId          String
+  deliveryPersonId String
+  status           DeliveryStatus @default(ASSIGNED)
+  notes            String?
+  deliveryLocation String
+  assignedAt       DateTime       @default(now())
+  deliveredAt      DateTime?
+
+  order          Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  deliveryPerson User  @relation("DeliveryStaff", fields: [deliveryPersonId], references: [id])
+}
