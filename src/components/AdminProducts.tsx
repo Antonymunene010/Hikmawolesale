@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { formatCurrency } from "@/lib/utils";
-import { Package, Plus, Search, AlertTriangle, Edit3, Save, RefreshCw, Trash2, ArrowUpRight } from "lucide-react";
+import { formatCurrency, exportToCSV } from "@/lib/utils";
+import { Package, Plus, Search, AlertTriangle, Edit3, Save, Download, FileSpreadsheet, Printer, X } from "lucide-react";
 
 interface Product {
   id: string;
@@ -49,9 +49,8 @@ export const AdminProducts: React.FC = () => {
   });
   const [editSuccessMsg, setEditSuccessMsg] = useState<string | null>(null);
 
-  // Quick Restock State
-  const [restockItem, setRestockItem] = useState<Product | null>(null);
-  const [restockQty, setRestockQty] = useState("10");
+  // Reorder Sheet Modal state
+  const [showReorderModal, setShowReorderModal] = useState(false);
 
   useEffect(() => {
     fetchProducts();
@@ -154,12 +153,42 @@ export const AdminProducts: React.FC = () => {
     }
   };
 
+  const handleExportCSV = () => {
+    const headers = [
+      "SKU",
+      "Product Name",
+      "Category",
+      "Unit",
+      "Buying Price (KES)",
+      "Selling Price (KES)",
+      "Stock Level",
+      "Reorder Level",
+      "Stock Status",
+    ];
+
+    const rows = filteredProducts.map((p) => [
+      p.sku,
+      p.name,
+      p.category,
+      p.unit,
+      p.buyingPrice,
+      p.sellingPrice,
+      p.stockQuantity,
+      p.reorderLevel,
+      p.stockQuantity <= p.reorderLevel ? "LOW STOCK" : "IN STOCK",
+    ]);
+
+    exportToCSV("Inventory_Stock_Report", headers, rows);
+  };
+
   const filteredProducts = products.filter(
     (p) =>
       p.name.toLowerCase().includes(search.toLowerCase()) ||
       p.sku.toLowerCase().includes(search.toLowerCase()) ||
       p.category.toLowerCase().includes(search.toLowerCase())
   );
+
+  const lowStockProducts = products.filter((p) => p.stockQuantity <= p.reorderLevel);
 
   return (
     <div className="max-w-7xl mx-auto p-4 space-y-5">
@@ -171,17 +200,37 @@ export const AdminProducts: React.FC = () => {
           </div>
           <div>
             <h2 className="text-base font-bold text-zinc-900">Inventory & Stock Control</h2>
-            <p className="text-xs text-zinc-400 font-medium">Prices, Restock Quantities & Reorder Levels</p>
+            <p className="text-xs text-zinc-400 font-medium">Prices, Restock Quantities & Reorder Sheets</p>
           </div>
         </div>
 
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="px-4 py-2.5 gradient-primary text-white rounded-xl font-semibold text-xs flex items-center space-x-1.5 shadow-md glow-primary transition-all"
-        >
-          <Plus className="h-4 w-4" />
-          <span>+ Add Product</span>
-        </button>
+        <div className="flex items-center space-x-2 flex-wrap gap-2">
+          {lowStockProducts.length > 0 && (
+            <button
+              onClick={() => setShowReorderModal(true)}
+              className="px-3.5 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-xl font-semibold text-xs flex items-center space-x-1.5 transition-all"
+            >
+              <FileSpreadsheet className="h-4 w-4 text-amber-600" />
+              <span>Reorder Sheet ({lowStockProducts.length})</span>
+            </button>
+          )}
+
+          <button
+            onClick={handleExportCSV}
+            className="px-3.5 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl font-semibold text-xs flex items-center space-x-1.5 transition-all"
+          >
+            <Download className="h-4 w-4" />
+            <span>Export CSV</span>
+          </button>
+
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="px-4 py-2.5 gradient-primary text-white rounded-xl font-semibold text-xs flex items-center space-x-1.5 shadow-md glow-primary transition-all"
+          >
+            <Plus className="h-4 w-4" />
+            <span>+ Add Product</span>
+          </button>
+        </div>
       </div>
 
       {/* Search Bar */}
@@ -296,6 +345,80 @@ export const AdminProducts: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {/* Supplier Reorder Sheet Modal */}
+      {showReorderModal && (
+        <div className="fixed inset-0 overlay-glass flex items-center justify-center p-4 z-50 overflow-y-auto">
+          <div className="card max-w-3xl w-full p-6 space-y-4 animate-slideUp">
+            <div className="flex justify-between items-center pb-3 border-b border-zinc-100">
+              <div>
+                <h3 className="font-bold text-sm text-zinc-900">Supplier Stock Purchase Reorder Sheet</h3>
+                <p className="text-xs text-zinc-400">Hikma Wholesalers · Lamu Central Warehouse</p>
+              </div>
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => window.print()}
+                  className="px-3.5 py-1.5 bg-zinc-900 text-white rounded-xl text-xs font-semibold flex items-center space-x-1 shadow-sm"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>Print Reorder Sheet</span>
+                </button>
+                <button
+                  onClick={() => setShowReorderModal(false)}
+                  className="text-zinc-400 hover:text-zinc-600 p-1.5 rounded-lg hover:bg-zinc-100 transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="max-h-[400px] overflow-y-auto rounded-xl" style={{ boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
+              <table className="w-full text-left text-xs table-clean">
+                <thead className="bg-zinc-50 text-zinc-500 font-semibold uppercase text-[10px]">
+                  <tr>
+                    <th className="p-3">SKU</th>
+                    <th className="p-3">Product Name</th>
+                    <th className="p-3">Category</th>
+                    <th className="p-3 text-center">Current Stock</th>
+                    <th className="p-3 text-center">Reorder Threshold</th>
+                    <th className="p-3 text-center font-bold text-emerald-700">Rec. Reorder Qty</th>
+                    <th className="p-3 text-right">Est. Cost (KES)</th>
+                  </tr>
+                </thead>
+                <tbody className="font-medium">
+                  {lowStockProducts.map((p) => {
+                    const recQty = Math.max(20, p.reorderLevel * 3 - p.stockQuantity);
+                    const estCost = recQty * p.buyingPrice;
+                    return (
+                      <tr key={p.id}>
+                        <td className="p-3 font-mono font-semibold text-zinc-600">{p.sku}</td>
+                        <td className="p-3 font-bold text-zinc-900">{p.name}</td>
+                        <td className="p-3 text-zinc-500">{p.category}</td>
+                        <td className="p-3 text-center font-mono font-bold text-red-600">{p.stockQuantity} {p.unit}</td>
+                        <td className="p-3 text-center font-mono text-zinc-500">{p.reorderLevel} {p.unit}</td>
+                        <td className="p-3 text-center font-mono font-bold text-emerald-700">{recQty} {p.unit}s</td>
+                        <td className="p-3 text-right font-mono font-bold text-zinc-900">{formatCurrency(estCost)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="pt-3 border-t border-zinc-100 flex justify-between items-center text-xs font-semibold">
+              <span className="text-zinc-500">{lowStockProducts.length} low-stock items identified</span>
+              <div className="text-right">
+                <span className="text-zinc-400 uppercase text-[10px] block font-semibold">Total Estimated Reorder Budget</span>
+                <span className="text-lg font-bold text-zinc-900 font-mono">
+                  {formatCurrency(
+                    lowStockProducts.reduce((sum, p) => sum + Math.max(20, p.reorderLevel * 3 - p.stockQuantity) * p.buyingPrice, 0)
+                  )}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Edit Product Modal */}
       {editingProduct && (

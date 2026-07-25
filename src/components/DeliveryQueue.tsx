@@ -2,7 +2,13 @@
 
 import React, { useState, useEffect } from "react";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { Truck, MapPin, Phone, CheckCircle, Clock } from "lucide-react";
+import { Truck, MapPin, Phone, CheckCircle, UserCheck } from "lucide-react";
+
+interface UserDriver {
+  id: string;
+  name: string;
+  phone: string;
+}
 
 interface Order {
   id: string;
@@ -14,11 +20,7 @@ interface Order {
   paymentMethod: string;
   totalAmount: number;
   createdAt: string;
-  assignedDelivery?: {
-    id: string;
-    name: string;
-    phone: string;
-  } | null;
+  assignedDelivery?: UserDriver | null;
   customer?: {
     location: string;
   } | null;
@@ -31,11 +33,24 @@ interface Order {
 
 export const DeliveryQueue: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [drivers, setDrivers] = useState<UserDriver[]>([]);
+  const [selectedDriverMap, setSelectedDriverMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchDeliveries();
+    fetchDrivers();
   }, []);
+
+  const fetchDrivers = async () => {
+    try {
+      const res = await fetch("/api/users?role=DELIVERY");
+      const data = await res.json();
+      setDrivers(data.users || []);
+    } catch (err) {
+      console.error("Fetch drivers error:", err);
+    }
+  };
 
   const fetchDeliveries = async () => {
     setLoading(true);
@@ -55,10 +70,11 @@ export const DeliveryQueue: React.FC = () => {
 
   const updateDeliveryStatus = async (orderId: string, status: string) => {
     try {
+      const assignedDeliveryId = selectedDriverMap[orderId] || undefined;
       const res = await fetch(`/api/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, assignedDeliveryId }),
       });
       if (res.ok) {
         fetchDeliveries();
@@ -78,7 +94,7 @@ export const DeliveryQueue: React.FC = () => {
           </div>
           <div>
             <h2 className="text-base font-bold text-zinc-900">Delivery Dispatch & Tracking</h2>
-            <p className="text-xs text-zinc-400 font-medium">Lamu Town & Surrounding Routes</p>
+            <p className="text-xs text-zinc-400 font-medium">Assign Delivery Drivers & Track Routes</p>
           </div>
         </div>
       </div>
@@ -132,7 +148,38 @@ export const DeliveryQueue: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-zinc-100/80 space-y-1">
+                  {/* Driver Info or Driver Assign Selector */}
+                  <div className="pt-2">
+                    {order.assignedDelivery ? (
+                      <div className="p-2.5 bg-purple-50/70 rounded-xl text-xs flex items-center justify-between text-purple-900">
+                        <div className="flex items-center space-x-1.5 font-semibold">
+                          <UserCheck className="h-3.5 w-3.5 text-purple-600" />
+                          <span>Rider: {order.assignedDelivery.name}</span>
+                        </div>
+                        <span className="font-mono text-[11px] text-purple-700">{order.assignedDelivery.phone}</span>
+                      </div>
+                    ) : isPacked && drivers.length > 0 ? (
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-zinc-600 block">Assign Delivery Driver</label>
+                        <select
+                          value={selectedDriverMap[order.id] || ""}
+                          onChange={(e) =>
+                            setSelectedDriverMap((prev) => ({ ...prev, [order.id]: e.target.value }))
+                          }
+                          className="w-full text-xs p-2 input-clean font-medium text-zinc-900"
+                        >
+                          <option value="">-- Select Rider / Driver --</option>
+                          {drivers.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name} ({d.phone})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className="pt-2 border-t border-zinc-100/80 space-y-1">
                     <div className="text-xs font-semibold text-zinc-600">Items to Deliver:</div>
                     <ul className="text-xs text-zinc-500 space-y-1 pl-1">
                       {order.items.map((it, i) => (

@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { formatCurrency } from "@/lib/utils";
-import { Users, UserPlus, Search, AlertCircle, Smartphone, DollarSign } from "lucide-react";
+import { formatCurrency, formatDate, exportToCSV } from "@/lib/utils";
+import { Users, UserPlus, Search, Smartphone, DollarSign, FileText, Download, Printer, X } from "lucide-react";
 
 interface Customer {
   id: string;
@@ -13,6 +13,17 @@ interface Customer {
   creditLimit: number;
   creditBalance: number;
   createdAt: string;
+}
+
+interface LedgerEntry {
+  id: string;
+  type: "CHARGE" | "PAYMENT" | "REFUND";
+  amount: number;
+  runningBalance: number;
+  description: string;
+  createdAt: string;
+  order?: { orderNumber: string; totalAmount: number; paymentMethod: string } | null;
+  payment?: { method: string; mpesaReceiptNumber?: string } | null;
 }
 
 export const CreditManagement: React.FC = () => {
@@ -32,6 +43,11 @@ export const CreditManagement: React.FC = () => {
   const [settleLoading, setSettleLoading] = useState(false);
   const [settleMessage, setSettleMessage] = useState<string | null>(null);
 
+  // Statement / Ledger Modal State
+  const [showStatementModal, setShowStatementModal] = useState(false);
+  const [statementLedger, setStatementLedger] = useState<LedgerEntry[]>([]);
+  const [statementLoading, setStatementLoading] = useState(false);
+
   useEffect(() => {
     fetchCustomers();
   }, []);
@@ -46,6 +62,20 @@ export const CreditManagement: React.FC = () => {
       console.error("Fetch customers error:", err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const openStatementModal = async (customer: Customer) => {
+    setShowStatementModal(true);
+    setStatementLoading(true);
+    try {
+      const res = await fetch(`/api/customers/${customer.id}/statement`);
+      const data = await res.json();
+      setStatementLedger(data.ledger || []);
+    } catch (err) {
+      console.error("Fetch statement error:", err);
+    } finally {
+      setStatementLoading(false);
     }
   };
 
@@ -115,6 +145,19 @@ export const CreditManagement: React.FC = () => {
     }
   };
 
+  const handleExportCSV = () => {
+    const headers = ["Customer Name", "Phone", "Location", "Credit Limit (KES)", "Balance Owed (KES)", "Available Credit (KES)"];
+    const rows = filteredCustomers.map((c) => [
+      c.name,
+      c.phone,
+      c.location,
+      c.creditLimit,
+      c.creditBalance,
+      c.creditLimit - c.creditBalance,
+    ]);
+    exportToCSV("Customer_Credit_Report", headers, rows);
+  };
+
   const totalOutstandingCredit = customers.reduce((sum, c) => sum + c.creditBalance, 0);
 
   return (
@@ -131,11 +174,19 @@ export const CreditManagement: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center space-x-3 flex-wrap gap-2">
           <div className="bg-zinc-50 px-4 py-2.5 rounded-xl text-right">
             <div className="text-[10px] text-zinc-400 font-semibold uppercase">Outstanding Credit</div>
             <div className="text-sm font-bold text-amber-600 font-mono">{formatCurrency(totalOutstandingCredit)}</div>
           </div>
+
+          <button
+            onClick={handleExportCSV}
+            className="px-3.5 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl font-semibold text-xs flex items-center space-x-1.5 transition-all"
+          >
+            <Download className="h-4 w-4" />
+            <span>Export CSV</span>
+          </button>
 
           <button
             onClick={() => setShowAddModal(true)}
@@ -226,13 +277,23 @@ export const CreditManagement: React.FC = () => {
         <div className="lg:col-span-5 card p-6 space-y-5 animate-fadeIn delay-3">
           {selectedCustomer ? (
             <>
-              <div className="pb-4 border-b border-zinc-100">
-                <div className="text-[10px] font-semibold text-zinc-400 uppercase">Selected Account</div>
-                <div className="text-lg font-bold text-zinc-900">{selectedCustomer.name}</div>
-                <div className="text-xs text-zinc-500 font-mono">{selectedCustomer.phone} · {selectedCustomer.location}</div>
-                {selectedCustomer.email && (
-                  <div className="text-xs text-zinc-400 mt-0.5">{selectedCustomer.email}</div>
-                )}
+              <div className="pb-4 border-b border-zinc-100 flex justify-between items-start">
+                <div>
+                  <div className="text-[10px] font-semibold text-zinc-400 uppercase">Selected Account</div>
+                  <div className="text-lg font-bold text-zinc-900">{selectedCustomer.name}</div>
+                  <div className="text-xs text-zinc-500 font-mono">{selectedCustomer.phone} · {selectedCustomer.location}</div>
+                  {selectedCustomer.email && (
+                    <div className="text-xs text-zinc-400 mt-0.5">{selectedCustomer.email}</div>
+                  )}
+                </div>
+
+                <button
+                  onClick={() => openStatementModal(selectedCustomer)}
+                  className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-semibold flex items-center space-x-1 transition-colors"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  <span>Statement</span>
+                </button>
               </div>
 
               {/* Status Tiles */}
@@ -325,6 +386,85 @@ export const CreditManagement: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Account Statement Ledger Modal */}
+      {showStatementModal && selectedCustomer && (
+        <div className="fixed inset-0 overlay-glass flex items-center justify-center p-4 z-50 overflow-y-auto">
+          <div className="card max-w-2xl w-full p-6 space-y-4 animate-slideUp">
+            <div className="flex justify-between items-center pb-3 border-b border-zinc-100">
+              <div>
+                <h3 className="font-bold text-sm text-zinc-900">Statement of Account — {selectedCustomer.name}</h3>
+                <p className="text-xs text-zinc-400 font-mono">{selectedCustomer.phone} · {selectedCustomer.location}</p>
+              </div>
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => window.print()}
+                  className="px-3 py-1.5 bg-zinc-900 text-white rounded-xl text-xs font-semibold flex items-center space-x-1 shadow-sm"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>Print</span>
+                </button>
+                <button
+                  onClick={() => setShowStatementModal(false)}
+                  className="text-zinc-400 hover:text-zinc-600 p-1.5 rounded-lg hover:bg-zinc-100 transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {statementLoading ? (
+              <div className="p-12 text-center text-zinc-400 font-medium text-sm">Loading ledger history...</div>
+            ) : statementLedger.length === 0 ? (
+              <div className="p-12 text-center text-zinc-400 font-medium text-sm">No ledger entries found.</div>
+            ) : (
+              <div className="max-h-[400px] overflow-y-auto rounded-xl" style={{ boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
+                <table className="w-full text-left text-xs table-clean">
+                  <thead className="bg-zinc-50 text-zinc-500 font-semibold uppercase text-[10px]">
+                    <tr>
+                      <th className="p-3">Date</th>
+                      <th className="p-3">Type</th>
+                      <th className="p-3">Description</th>
+                      <th className="p-3 text-right">Charge</th>
+                      <th className="p-3 text-right">Payment</th>
+                      <th className="p-3 text-right">Balance</th>
+                    </tr>
+                  </thead>
+                  <tbody className="font-medium">
+                    {statementLedger.map((entry) => {
+                      const isCharge = entry.type === "CHARGE";
+                      return (
+                        <tr key={entry.id}>
+                          <td className="p-3 text-zinc-400 font-mono whitespace-nowrap">{formatDate(entry.createdAt)}</td>
+                          <td className="p-3">
+                            <span
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                                isCharge ? "bg-red-50 text-red-600" : "bg-emerald-50 text-emerald-700"
+                              }`}
+                            >
+                              {entry.type}
+                            </span>
+                          </td>
+                          <td className="p-3 text-zinc-800">{entry.description}</td>
+                          <td className="p-3 text-right font-mono text-red-500 font-semibold">
+                            {isCharge ? formatCurrency(entry.amount) : "—"}
+                          </td>
+                          <td className="p-3 text-right font-mono text-emerald-600 font-semibold">
+                            {!isCharge ? formatCurrency(entry.amount) : "—"}
+                          </td>
+                          <td className="p-3 text-right font-mono font-bold text-zinc-900">
+                            {formatCurrency(entry.runningBalance)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Add Customer Modal */}
       {showAddModal && (

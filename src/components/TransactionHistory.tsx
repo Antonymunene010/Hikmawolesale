@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { formatCurrency, formatDate } from "@/lib/utils";
-import { Receipt, Calendar, Filter, TrendingUp, DollarSign, Smartphone, CreditCard, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
+import { formatCurrency, formatDate, exportToCSV } from "@/lib/utils";
+import { Receipt, Calendar, Filter, TrendingUp, DollarSign, Smartphone, CreditCard, ChevronDown, ChevronUp, RefreshCw, Download } from "lucide-react";
 
 interface Order {
   id: string;
@@ -99,6 +99,38 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({ userId, 
     }
   };
 
+  const handleExportCSV = () => {
+    const headers = [
+      "Order Number",
+      "Customer Name",
+      "Phone",
+      "Items Count",
+      "Total Amount (KES)",
+      "Amount Paid (KES)",
+      "Payment Method",
+      "Payment Status",
+      "Order Status",
+      "Processed By",
+      "Date",
+    ];
+
+    const rows = orders.map((o) => [
+      o.orderNumber,
+      o.customerName,
+      o.customerPhone,
+      o.items.length,
+      o.totalAmount,
+      o.amountPaid,
+      o.paymentMethod,
+      o.paymentStatus,
+      o.status,
+      o.createdBy?.name || "N/A",
+      formatDate(o.createdAt),
+    ]);
+
+    exportToCSV("Transactions_Report", headers, rows);
+  };
+
   // Daily summary calculations
   const todayStr = new Date().toISOString().split("T")[0];
   const todayOrders = orders.filter((o) => o.createdAt.startsWith(todayStr));
@@ -157,13 +189,23 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({ userId, 
           </div>
         </div>
 
-        <button
-          onClick={fetchOrders}
-          className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-colors"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          <span>Refresh</span>
-        </button>
+        <div className="flex items-center space-x-2">
+          <button
+            onClick={handleExportCSV}
+            className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-colors shadow-sm"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Export CSV</span>
+          </button>
+
+          <button
+            onClick={fetchOrders}
+            className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-colors"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {/* Daily Revenue Summary Cards */}
