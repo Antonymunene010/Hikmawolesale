@@ -72,6 +72,9 @@ model User {
   assignedDeliveries Order[]       @relation("AssignedDelivery")
   deliveryLogs       DeliveryLog[] @relation("DeliveryStaff")
   processedReturns   Return[]      @relation("ProcessedReturns")
+  createdCustomers   Customer[]    @relation("CustomerCreatedBy")
+  createdPayments    Payment[]     @relation("PaymentCreatedBy")
+  auditLogs          AuditLog[]    @relation("UserAuditLogs")
 }
 
 model Customer {
@@ -82,13 +85,15 @@ model Customer {
   location      String
   creditLimit   Float          @default(0.0)
   creditBalance Float          @default(0.0)
+  createdById   String?
   isActive      Boolean        @default(true)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
-  orders        Order[]
-  payments      Payment[]
-  creditLedger  CreditLedger[]
+  createdBy    User?          @relation("CustomerCreatedBy", fields: [createdById], references: [id])
+  orders       Order[]
+  payments     Payment[]
+  creditLedger CreditLedger[]
 }
 
 model Product {
@@ -157,6 +162,7 @@ model Payment {
   id                 String        @id @default(uuid())
   orderId            String?
   customerId         String
+  createdById        String?
   amount             Float
   method             PaymentMethod @default(CASH)
   mpesaReceiptNumber String?
@@ -167,6 +173,7 @@ model Payment {
 
   order        Order?        @relation(fields: [orderId], references: [id])
   customer     Customer      @relation(fields: [customerId], references: [id])
+  createdBy    User?         @relation("PaymentCreatedBy", fields: [createdById], references: [id])
   creditLedger CreditLedger[]
 }
 
@@ -227,4 +234,16 @@ model ReturnItem {
   return    Return    @relation(fields: [returnId], references: [id], onDelete: Cascade)
   orderItem OrderItem @relation(fields: [orderItemId], references: [id])
   product   Product   @relation(fields: [productId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  userName  String
+  userRole  String
+  action    String
+  details   String
+  createdAt DateTime @default(now())
+
+  user User @relation("UserAuditLogs", fields: [userId], references: [id])
 }

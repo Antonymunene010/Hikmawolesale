@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { formatCurrency, formatDate, exportToCSV } from "@/lib/utils";
-import { Users, UserPlus, Search, Smartphone, DollarSign, FileText, Download, Printer, X } from "lucide-react";
+import { Users, UserPlus, Search, Smartphone, DollarSign, FileText, Download, Printer, X, ShieldCheck, Edit3 } from "lucide-react";
 
 interface Customer {
   id: string;
@@ -13,6 +13,7 @@ interface Customer {
   creditLimit: number;
   creditBalance: number;
   createdAt: string;
+  createdBy?: { id: string; name: string; role: string } | null;
 }
 
 interface LedgerEntry {
@@ -34,7 +35,7 @@ export const CreditManagement: React.FC = () => {
 
   // New Customer Modal
   const [showAddModal, setShowAddModal] = useState(false);
-  const [newCust, setNewCust] = useState({ name: "", phone: "", email: "", location: "", creditLimit: "50000" });
+  const [newCust, setNewCust] = useState({ name: "", phone: "", email: "", location: "", creditLimit: "0" });
   const [addError, setAddError] = useState<string | null>(null);
 
   // Settlement state
@@ -47,6 +48,11 @@ export const CreditManagement: React.FC = () => {
   const [showStatementModal, setShowStatementModal] = useState(false);
   const [statementLedger, setStatementLedger] = useState<LedgerEntry[]>([]);
   const [statementLoading, setStatementLoading] = useState(false);
+
+  // Edit Credit Limit Modal (Admin)
+  const [showLimitModal, setShowLimitModal] = useState(false);
+  const [newLimitInput, setNewLimitInput] = useState("");
+  const [limitMsg, setLimitMsg] = useState<string | null>(null);
 
   useEffect(() => {
     fetchCustomers();
@@ -79,6 +85,32 @@ export const CreditManagement: React.FC = () => {
     }
   };
 
+  const handleUpdateCreditLimit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCustomer) return;
+    setLimitMsg(null);
+
+    try {
+      const res = await fetch(`/api/customers/${selectedCustomer.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ creditLimit: newLimitInput }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update credit limit");
+
+      setLimitMsg("Approved credit limit updated!");
+      setTimeout(() => {
+        setShowLimitModal(false);
+        setLimitMsg(null);
+        fetchCustomers();
+      }, 1000);
+    } catch (err: any) {
+      setLimitMsg(`Error: ${err.message}`);
+    }
+  };
+
   const filteredCustomers = customers.filter(
     (c) =>
       c.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -99,7 +131,7 @@ export const CreditManagement: React.FC = () => {
       if (!res.ok) throw new Error(data.error || "Failed to add customer");
 
       setShowAddModal(false);
-      setNewCust({ name: "", phone: "", email: "", location: "", creditLimit: "50000" });
+      setNewCust({ name: "", phone: "", email: "", location: "", creditLimit: "0" });
       fetchCustomers();
     } catch (err: any) {
       setAddError(err.message);
@@ -146,11 +178,12 @@ export const CreditManagement: React.FC = () => {
   };
 
   const handleExportCSV = () => {
-    const headers = ["Customer Name", "Phone", "Location", "Credit Limit (KES)", "Balance Owed (KES)", "Available Credit (KES)"];
+    const headers = ["Customer Name", "Phone", "Location", "Registered By", "Credit Limit (KES)", "Balance Owed (KES)", "Available Credit (KES)"];
     const rows = filteredCustomers.map((c) => [
       c.name,
       c.phone,
       c.location,
+      c.createdBy?.name || "System",
       c.creditLimit,
       c.creditBalance,
       c.creditLimit - c.creditBalance,
@@ -170,7 +203,7 @@ export const CreditManagement: React.FC = () => {
           </div>
           <div>
             <h2 className="text-base font-bold text-zinc-900">Customer Credit Accounts</h2>
-            <p className="text-xs text-zinc-400 font-medium">Manage Balances & M-Pesa Settlement</p>
+            <p className="text-xs text-zinc-400 font-medium">Manage Credit Balances, Limits & M-Pesa Settlement</p>
           </div>
         </div>
 
@@ -231,7 +264,7 @@ export const CreditManagement: React.FC = () => {
               <div className="max-h-[480px] overflow-y-auto">
                 {filteredCustomers.map((customer) => {
                   const isSelected = selectedCustomer?.id === customer.id;
-                  const isNearLimit = customer.creditBalance > customer.creditLimit * 0.8;
+                  const isNearLimit = customer.creditLimit > 0 && customer.creditBalance > customer.creditLimit * 0.8;
 
                   return (
                     <div
@@ -253,6 +286,7 @@ export const CreditManagement: React.FC = () => {
                         <div className="text-xs text-zinc-400 font-medium space-x-2">
                           <span className="font-mono">{customer.phone}</span>
                           <span>· {customer.location}</span>
+                          {customer.createdBy && <span className="text-zinc-300">· Added by {customer.createdBy.name}</span>}
                         </div>
                       </div>
 
@@ -282,18 +316,29 @@ export const CreditManagement: React.FC = () => {
                   <div className="text-[10px] font-semibold text-zinc-400 uppercase">Selected Account</div>
                   <div className="text-lg font-bold text-zinc-900">{selectedCustomer.name}</div>
                   <div className="text-xs text-zinc-500 font-mono">{selectedCustomer.phone} · {selectedCustomer.location}</div>
-                  {selectedCustomer.email && (
-                    <div className="text-xs text-zinc-400 mt-0.5">{selectedCustomer.email}</div>
+                  {selectedCustomer.createdBy && (
+                    <div className="text-[11px] text-zinc-400 font-medium mt-0.5">Registered by {selectedCustomer.createdBy.name}</div>
                   )}
                 </div>
 
-                <button
-                  onClick={() => openStatementModal(selectedCustomer)}
-                  className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-semibold flex items-center space-x-1 transition-colors"
-                >
-                  <FileText className="h-3.5 w-3.5" />
-                  <span>Statement</span>
-                </button>
+                <div className="flex space-x-2">
+                  <button
+                    onClick={() => { setNewLimitInput(selectedCustomer.creditLimit.toString()); setShowLimitModal(true); }}
+                    className="px-2.5 py-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl text-xs font-semibold flex items-center space-x-1 transition-colors"
+                    title="Adjust Approved Credit Limit (Admin)"
+                  >
+                    <Edit3 className="h-3.5 w-3.5 text-zinc-500" />
+                    <span>Limit</span>
+                  </button>
+
+                  <button
+                    onClick={() => openStatementModal(selectedCustomer)}
+                    className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-semibold flex items-center space-x-1 transition-colors"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>Statement</span>
+                  </button>
+                </div>
               </div>
 
               {/* Status Tiles */}
@@ -306,9 +351,9 @@ export const CreditManagement: React.FC = () => {
                 </div>
 
                 <div className="p-4 bg-emerald-50/70 rounded-xl space-y-0.5">
-                  <div className="text-[10px] font-semibold text-emerald-600 uppercase">Available Credit</div>
+                  <div className="text-[10px] font-semibold text-emerald-600 uppercase">Approved Limit</div>
                   <div className="text-base font-extrabold text-emerald-600 font-mono">
-                    {formatCurrency(selectedCustomer.creditLimit - selectedCustomer.creditBalance)}
+                    {formatCurrency(selectedCustomer.creditLimit)}
                   </div>
                 </div>
               </div>
@@ -466,6 +511,59 @@ export const CreditManagement: React.FC = () => {
         </div>
       )}
 
+      {/* Edit Credit Limit Modal (Admin) */}
+      {showLimitModal && selectedCustomer && (
+        <div className="fixed inset-0 overlay-glass flex items-center justify-center p-4 z-50 overflow-y-auto">
+          <form
+            onSubmit={handleUpdateCreditLimit}
+            className="card max-w-sm w-full p-6 space-y-4 text-xs animate-slideUp"
+          >
+            <div className="flex justify-between items-center pb-3 border-b border-zinc-100">
+              <h3 className="font-bold text-sm text-zinc-900">Adjust Approved Credit Limit</h3>
+              <button
+                type="button"
+                onClick={() => setShowLimitModal(false)}
+                className="text-zinc-400 hover:text-zinc-600 font-bold p-1 rounded-lg hover:bg-zinc-100"
+              >
+                ✕
+              </button>
+            </div>
+
+            {limitMsg && <div className="p-3 bg-zinc-50 text-zinc-800 rounded-xl font-medium">{limitMsg}</div>}
+
+            <div className="space-y-2">
+              <p className="text-zinc-500">
+                Set approved credit limit for <strong className="text-zinc-900">{selectedCustomer.name}</strong>.
+              </p>
+              <input
+                type="number"
+                required
+                placeholder="Credit Limit in KES e.g. 50000"
+                value={newLimitInput}
+                onChange={(e) => setNewLimitInput(e.target.value)}
+                className="w-full p-2.5 input-clean font-mono text-zinc-900 font-bold text-sm"
+              />
+            </div>
+
+            <div className="flex space-x-3 pt-2">
+              <button
+                type="submit"
+                className="flex-1 py-3 gradient-primary text-white rounded-xl font-semibold shadow-md glow-primary"
+              >
+                Update Approved Limit
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowLimitModal(false)}
+                className="px-4 py-3 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl font-semibold"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Add Customer Modal */}
       {showAddModal && (
         <div className="fixed inset-0 overlay-glass flex items-center justify-center p-4 z-50">
@@ -485,6 +583,11 @@ export const CreditManagement: React.FC = () => {
             </div>
 
             {addError && <div className="p-3 bg-red-50 text-red-600 rounded-xl font-medium animate-fadeIn">{addError}</div>}
+
+            <div className="p-3 bg-amber-50 rounded-xl text-amber-900 text-[11px] flex items-center space-x-1.5">
+              <ShieldCheck className="h-4 w-4 text-amber-600 shrink-0" />
+              <span>Staff additions default to KES 0 credit limit. Admin approval is required for credit limits.</span>
+            </div>
 
             <div className="space-y-3">
               <div>
@@ -531,17 +634,6 @@ export const CreditManagement: React.FC = () => {
                   value={newCust.email}
                   onChange={(e) => setNewCust({ ...newCust, email: e.target.value })}
                   className="w-full p-2.5 input-clean"
-                />
-              </div>
-
-              <div>
-                <label className="font-semibold text-zinc-600 block mb-1.5">Approved Credit Limit (KES)</label>
-                <input
-                  type="number"
-                  placeholder="50000"
-                  value={newCust.creditLimit}
-                  onChange={(e) => setNewCust({ ...newCust, creditLimit: e.target.value })}
-                  className="w-full p-2.5 input-clean font-mono"
                 />
               </div>
             </div>

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { createAuditLog } from "@/lib/audit";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -11,7 +12,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     const { id: orderId } = await params;
     const { items, reason } = await req.json();
-    // items: [{ orderItemId, productId, returnQuantity }]
 
     if (!items || !items.length) {
       return NextResponse.json({ error: "At least one item is required for a return" }, { status: 400 });
@@ -141,6 +141,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
       return createdReturn;
     });
+
+    // Write to audit log
+    await createAuditLog(
+      dbUser.id,
+      dbUser.name,
+      dbUser.role,
+      "RETURN_PROCESSED",
+      `Processed return on Order #${order.orderNumber} for KES ${totalRefund.toLocaleString()} refund. Reason: '${reason.trim()}'`
+    );
 
     return NextResponse.json({
       success: true,

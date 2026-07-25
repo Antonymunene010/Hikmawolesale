@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { createAuditLog } from "@/lib/audit";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -51,6 +52,19 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       data: updateData,
     });
 
+    // Write audit log
+    const auditDetail = stockAdjustment !== undefined
+      ? `Adjusted stock for '${existing.name}' (${existing.sku}) by ${stockAdjustment > 0 ? "+" : ""}${stockAdjustment} units. New stock: ${updatedProduct.stockQuantity}`
+      : `Updated product details for '${updatedProduct.name}' (${updatedProduct.sku})`;
+
+    await createAuditLog(
+      user.id,
+      user.name,
+      user.role,
+      stockAdjustment !== undefined ? "STOCK_ADJUSTED" : "PRODUCT_UPDATED",
+      auditDetail
+    );
+
     return NextResponse.json({ success: true, product: updatedProduct });
   } catch (error: any) {
     console.error("Update product error:", error);
@@ -66,10 +80,18 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     }
 
     const { id } = await params;
-    await db.product.update({
+    const prod = await db.product.update({
       where: { id },
       data: { isActive: false },
     });
+
+    await createAuditLog(
+      user.id,
+      user.name,
+      user.role,
+      "PRODUCT_DEACTIVATED",
+      `Deactivated product '${prod.name}' (${prod.sku})`
+    );
 
     return NextResponse.json({ success: true });
   } catch (error) {

@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { formatCurrency } from "@/lib/utils";
-import { BarChart3, TrendingUp, DollarSign, Smartphone, CreditCard, AlertTriangle, Users } from "lucide-react";
+import { formatCurrency, formatDate } from "@/lib/utils";
+import { BarChart3, TrendingUp, DollarSign, Smartphone, CreditCard, AlertTriangle, Users, ShieldCheck, History, User } from "lucide-react";
 
 interface Stats {
   totalRevenue: number;
@@ -14,26 +14,55 @@ interface Stats {
   lowStockCount: number;
 }
 
+interface StaffPerformance {
+  staffId: string;
+  staffName: string;
+  staffEmail: string;
+  staffRole: string;
+  ordersCount: number;
+  totalSales: number;
+  totalCashCollected: number;
+  totalMpesaCollected: number;
+  totalCreditIssued: number;
+  lastOrderAt: string | null;
+}
+
+interface AuditEntry {
+  id: string;
+  userId: string;
+  userName: string;
+  userRole: string;
+  action: string;
+  details: string;
+  createdAt: string;
+}
+
 export const AdminAnalytics: React.FC = () => {
   const [stats, setStats] = useState<Stats | null>(null);
+  const [staffPerformance, setStaffPerformance] = useState<StaffPerformance[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchStats();
+    fetchAnalyticsData();
   }, []);
 
-  const fetchStats = async () => {
+  const fetchAnalyticsData = async () => {
     setLoading(true);
     try {
-      const [resOrders, resCust, resProd] = await Promise.all([
+      const [resOrders, resCust, resProd, resStaff, resAudit] = await Promise.all([
         fetch("/api/orders"),
         fetch("/api/customers"),
         fetch("/api/products"),
+        fetch("/api/analytics/staff-performance"),
+        fetch("/api/audit-logs?limit=50"),
       ]);
 
       const dataOrders = await resOrders.json();
       const dataCust = await resCust.json();
       const dataProd = await resProd.json();
+      const dataStaff = await resStaff.json();
+      const dataAudit = await resAudit.json();
 
       const orders = dataOrders.orders || [];
       const customers = dataCust.customers || [];
@@ -61,8 +90,11 @@ export const AdminAnalytics: React.FC = () => {
         totalCustomersCount: customers.length,
         lowStockCount: lowStock,
       });
+
+      setStaffPerformance(dataStaff.staffPerformance || []);
+      setAuditLogs(dataAudit.logs || []);
     } catch (err) {
-      console.error("Fetch stats error:", err);
+      console.error("Fetch analytics error:", err);
     } finally {
       setLoading(false);
     }
@@ -94,14 +126,14 @@ export const AdminAnalytics: React.FC = () => {
             <BarChart3 className="h-6 w-6" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-zinc-900">Analytics Overview</h2>
-            <p className="text-xs text-zinc-400 font-medium">Sales, Revenue & Operations</p>
+            <h2 className="text-base font-bold text-zinc-900">Executive & Audit Dashboard</h2>
+            <p className="text-xs text-zinc-400 font-medium">Sales Channels, Staff Till Accountability & Audit Trail</p>
           </div>
         </div>
       </div>
 
       {loading || !stats ? (
-        <div className="py-12 text-center text-zinc-400 font-medium text-sm">Loading analytics...</div>
+        <div className="py-12 text-center text-zinc-400 font-medium text-sm">Loading executive & audit dashboard...</div>
       ) : (
         <div className="space-y-6">
           {/* Key Stat Cards */}
@@ -125,7 +157,68 @@ export const AdminAnalytics: React.FC = () => {
             })}
           </div>
 
-          {/* Revenue Breakdown & Operational Highlights */}
+          {/* Staff Counter Till Performance & Audit Section */}
+          <div className="card p-6 space-y-4 animate-fadeIn delay-4">
+            <div className="flex justify-between items-center pb-3 border-b border-zinc-100">
+              <div className="flex items-center space-x-2">
+                <ShieldCheck className="h-5 w-5 text-emerald-600" />
+                <h3 className="font-bold text-sm text-zinc-900">Staff Counter Till Performance & Sales Breakdown</h3>
+              </div>
+              <span className="text-xs font-semibold bg-zinc-100 text-zinc-600 px-3 py-1 rounded-full">
+                {staffPerformance.length} Staff Members
+              </span>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl" style={{ boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
+              <table className="w-full text-left text-xs table-clean">
+                <thead className="bg-zinc-50 text-zinc-500 font-semibold uppercase text-[10px] whitespace-nowrap">
+                  <tr>
+                    <th className="p-3.5">Staff Member</th>
+                    <th className="p-3.5">Role</th>
+                    <th className="p-3.5 text-center">Orders Handled</th>
+                    <th className="p-3.5 text-right">Cash in Till</th>
+                    <th className="p-3.5 text-right">M-Pesa STK</th>
+                    <th className="p-3.5 text-right">Credit Issued</th>
+                    <th className="p-3.5 text-right font-bold">Total Sales</th>
+                    <th className="p-3.5 text-right">Last Active</th>
+                  </tr>
+                </thead>
+                <tbody className="font-medium">
+                  {staffPerformance.map((st) => (
+                    <tr key={st.staffId}>
+                      <td className="p-3.5 font-bold text-zinc-900">
+                        {st.staffName}
+                        <div className="text-[11px] text-zinc-400 font-normal">{st.staffEmail}</div>
+                      </td>
+                      <td className="p-3.5">
+                        <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 uppercase">
+                          {st.staffRole}
+                        </span>
+                      </td>
+                      <td className="p-3.5 text-center font-mono font-bold">{st.ordersCount}</td>
+                      <td className="p-3.5 text-right font-mono text-emerald-600 font-bold">
+                        {formatCurrency(st.totalCashCollected)}
+                      </td>
+                      <td className="p-3.5 text-right font-mono text-purple-700 font-bold">
+                        {formatCurrency(st.totalMpesaCollected)}
+                      </td>
+                      <td className="p-3.5 text-right font-mono text-amber-600 font-semibold">
+                        {formatCurrency(st.totalCreditIssued)}
+                      </td>
+                      <td className="p-3.5 text-right font-mono font-extrabold text-zinc-900 text-sm">
+                        {formatCurrency(st.totalSales)}
+                      </td>
+                      <td className="p-3.5 text-right text-zinc-400 font-mono text-[11px]">
+                        {st.lastOrderAt ? formatDate(st.lastOrderAt) : "No orders yet"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Revenue Breakdown & System Audit Logs */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="card p-6 space-y-5 animate-fadeIn delay-5">
               <h3 className="font-bold text-sm text-zinc-900 pb-3 border-b border-zinc-100">
@@ -150,27 +243,36 @@ export const AdminAnalytics: React.FC = () => {
               </div>
             </div>
 
-            <div className="card p-6 space-y-5 animate-fadeIn delay-5">
-              <h3 className="font-bold text-sm text-zinc-900 pb-3 border-b border-zinc-100">
-                Operational Highlights
-              </h3>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="p-5 bg-zinc-50 rounded-xl text-center space-y-2">
-                  <div className="inline-flex p-2.5 bg-blue-50 rounded-lg">
-                    <Users className="h-5 w-5 text-blue-600" />
-                  </div>
-                  <div className="text-xl font-extrabold text-zinc-900 font-mono">{stats.totalCustomersCount}</div>
-                  <div className="text-xs text-zinc-400 font-semibold">Active Customers</div>
+            {/* Real-Time System Audit Log Stream */}
+            <div className="card p-6 space-y-4 animate-fadeIn delay-5">
+              <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+                <div className="flex items-center space-x-2">
+                  <History className="h-4 w-4 text-purple-600" />
+                  <h3 className="font-bold text-sm text-zinc-900">System Activity Audit Log</h3>
                 </div>
+                <span className="text-[11px] text-zinc-400 font-medium">Last 50 Actions</span>
+              </div>
 
-                <div className="p-5 bg-red-50/60 rounded-xl text-center space-y-2">
-                  <div className="inline-flex p-2.5 bg-red-100 rounded-lg">
-                    <AlertTriangle className="h-5 w-5 text-red-600" />
-                  </div>
-                  <div className="text-xl font-extrabold text-red-600 font-mono">{stats.lowStockCount}</div>
-                  <div className="text-xs text-red-600 font-semibold">Low Stock Alerts</div>
-                </div>
+              <div className="max-h-[300px] overflow-y-auto space-y-2.5 pr-1">
+                {auditLogs.length === 0 ? (
+                  <div className="py-8 text-center text-zinc-400 text-xs font-medium">No audit entries logged yet.</div>
+                ) : (
+                  auditLogs.map((log) => (
+                    <div key={log.id} className="p-3 bg-zinc-50 rounded-xl space-y-1 text-xs border border-zinc-100/80">
+                      <div className="flex justify-between items-center text-[11px]">
+                        <span className="font-semibold text-zinc-900 flex items-center space-x-1">
+                          <User className="h-3 w-3 text-zinc-400" />
+                          <span>{log.userName} ({log.userRole})</span>
+                        </span>
+                        <span className="text-zinc-400 font-mono">{formatDate(log.createdAt)}</span>
+                      </div>
+                      <div className="font-semibold text-emerald-700 text-[10px] uppercase tracking-wide">
+                        {log.action.replace(/_/g, " ")}
+                      </div>
+                      <div className="text-zinc-600 font-medium text-[11px] leading-relaxed">{log.details}</div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           </div>
