@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { BarChart3, TrendingUp, DollarSign, Smartphone, CreditCard, AlertTriangle, Users, ShieldCheck, History, User, ShoppingCart, Package, ArrowRight, Sparkles, RefreshCw, Download, Receipt } from "lucide-react";
+import { BarChart3, TrendingUp, DollarSign, Smartphone, CreditCard, AlertTriangle, Users, ShieldCheck, History, User, ShoppingCart, Package, ArrowRight, Sparkles, RefreshCw, Receipt } from "lucide-react";
 
 interface Stats {
   totalRevenue: number;
@@ -57,6 +57,9 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
   const [lowStockProducts, setLowStockProducts] = useState<Product[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Confirmation Modal state
+  const [confirmRestock, setConfirmRestock] = useState<{ product: Product; delta: number } | null>(null);
 
   useEffect(() => {
     fetchAnalyticsData();
@@ -116,14 +119,16 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
     }
   };
 
-  const handleQuickRestock = async (productId: string, delta: number) => {
+  const handleExecuteRestock = async () => {
+    if (!confirmRestock) return;
     try {
-      const res = await fetch(`/api/products/${productId}`, {
+      const res = await fetch(`/api/products/${confirmRestock.product.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stockAdjustment: delta }),
+        body: JSON.stringify({ stockAdjustment: confirmRestock.delta }),
       });
       if (res.ok) {
+        setConfirmRestock(null);
         fetchAnalyticsData();
       }
     } catch (err) {
@@ -133,7 +138,7 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
 
   const statCards = stats
     ? [
-        { label: "Total Revenue", value: formatCurrency(stats.totalRevenue), sub: `${stats.totalOrdersCount} Total Orders`, icon: TrendingUp, iconColor: "text-emerald-600", iconBg: "bg-emerald-50" },
+        { label: "Total Sales Revenue", value: formatCurrency(stats.totalRevenue), sub: `${stats.totalOrdersCount} Total Orders`, icon: TrendingUp, iconColor: "text-emerald-600", iconBg: "bg-emerald-50" },
         { label: "Cash in Tills", value: formatCurrency(stats.cashRevenue), sub: "Counter Cash", icon: DollarSign, iconColor: "text-emerald-600", iconBg: "bg-emerald-50" },
         { label: "M-Pesa STK Revenue", value: formatCurrency(stats.mpesaRevenue), sub: "Daraja Settlements", icon: Smartphone, iconColor: "text-purple-600", iconBg: "bg-purple-50", valueColor: "text-purple-700" },
         { label: "Credit Sales", value: formatCurrency(stats.creditRevenue), sub: "Customer Credit", icon: CreditCard, iconColor: "text-amber-600", iconBg: "bg-amber-50", valueColor: "text-amber-600" },
@@ -148,78 +153,77 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
       ]
     : [];
 
-  // Get current hour for owner greeting
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   return (
     <div className="max-w-7xl mx-auto p-4 space-y-6">
-      {/* Owner Welcome & Quick Action Bar */}
-      <div className="card p-6 gradient-primary text-white shadow-xl glow-primary space-y-5 animate-fadeIn">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      {/* Clean White/Gray Header Card */}
+      <div className="card p-6 space-y-5 animate-fadeIn border-l-4 border-emerald-600">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="space-y-1">
-            <div className="flex items-center space-x-2 text-xs font-bold text-emerald-100 uppercase tracking-widest">
+            <div className="flex items-center space-x-2 text-xs font-bold text-emerald-700 uppercase tracking-wider">
               <Sparkles className="h-4 w-4" />
               <span>Executive Command Center</span>
               <span>·</span>
-              <span>Lamu Town</span>
+              <span className="text-zinc-400 font-normal">Lamu Town</span>
             </div>
-            <h1 className="text-2xl font-black tracking-tight">{greeting}, Ahmed</h1>
-            <p className="text-xs text-emerald-100 font-medium">Real-Time Wholesale Sales, Till Balances & Business Operations</p>
+            <h1 className="text-xl sm:text-2xl font-black text-zinc-900 tracking-tight">{greeting}, Ahmed</h1>
+            <p className="text-xs text-zinc-500 font-medium">Real-Time Wholesale Sales, Till Balances & Business Operations</p>
           </div>
 
           <button
             onClick={fetchAnalyticsData}
-            className="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 backdrop-blur-md transition-all"
+            className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span>Refresh Live Data</span>
           </button>
         </div>
 
-        {/* Quick Actions Shortcuts */}
-        <div className="pt-2 border-t border-white/15">
-          <div className="text-[11px] font-bold text-emerald-100 uppercase tracking-wider mb-2.5">
+        {/* Quick Action Buttons */}
+        <div className="pt-4 border-t border-zinc-100">
+          <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-2">
             Quick Actions Shortcuts
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             <button
               onClick={() => onNavigate?.("pos")}
-              className="p-3 bg-white/10 hover:bg-white/20 rounded-xl font-semibold text-xs text-left transition-all flex items-center space-x-2.5 backdrop-blur-md"
+              className="p-2.5 bg-zinc-50 hover:bg-emerald-50 text-zinc-800 hover:text-emerald-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100"
             >
-              <ShoppingCart className="h-4 w-4 text-emerald-200" />
+              <ShoppingCart className="h-4 w-4 text-emerald-600" />
               <span>Launch POS</span>
             </button>
 
             <button
               onClick={() => onNavigate?.("credit")}
-              className="p-3 bg-white/10 hover:bg-white/20 rounded-xl font-semibold text-xs text-left transition-all flex items-center space-x-2.5 backdrop-blur-md"
+              className="p-2.5 bg-zinc-50 hover:bg-blue-50 text-zinc-800 hover:text-blue-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100"
             >
-              <CreditCard className="h-4 w-4 text-emerald-200" />
+              <CreditCard className="h-4 w-4 text-blue-600" />
               <span>Credit Accounts</span>
             </button>
 
             <button
               onClick={() => onNavigate?.("inventory")}
-              className="p-3 bg-white/10 hover:bg-white/20 rounded-xl font-semibold text-xs text-left transition-all flex items-center space-x-2.5 backdrop-blur-md"
+              className="p-2.5 bg-zinc-50 hover:bg-amber-50 text-zinc-800 hover:text-amber-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100"
             >
-              <Package className="h-4 w-4 text-emerald-200" />
+              <Package className="h-4 w-4 text-amber-600" />
               <span>Inventory Stock</span>
             </button>
 
             <button
               onClick={() => onNavigate?.("staff")}
-              className="p-3 bg-white/10 hover:bg-white/20 rounded-xl font-semibold text-xs text-left transition-all flex items-center space-x-2.5 backdrop-blur-md"
+              className="p-2.5 bg-zinc-50 hover:bg-purple-50 text-zinc-800 hover:text-purple-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100"
             >
-              <Users className="h-4 w-4 text-emerald-200" />
+              <Users className="h-4 w-4 text-purple-600" />
               <span>Staff Accounts</span>
             </button>
 
             <button
               onClick={() => onNavigate?.("transactions")}
-              className="p-3 bg-white/10 hover:bg-white/20 rounded-xl font-semibold text-xs text-left transition-all flex items-center space-x-2.5 backdrop-blur-md"
+              className="p-2.5 bg-zinc-50 hover:bg-zinc-100 text-zinc-800 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100"
             >
-              <Receipt className="h-4 w-4 text-emerald-200" />
+              <Receipt className="h-4 w-4 text-zinc-600" />
               <span>Transactions</span>
             </button>
           </div>
@@ -270,7 +274,7 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                 {lowStockProducts.slice(0, 6).map((prod) => (
-                  <div key={prod.id} className="p-3 bg-white rounded-xl shadow-sm space-y-2 flex justify-between items-center">
+                  <div key={prod.id} className="p-3 bg-white rounded-xl shadow-xs space-y-2 flex justify-between items-center">
                     <div>
                       <div className="font-semibold text-xs text-zinc-900">{prod.name}</div>
                       <div className="text-[11px] text-red-600 font-bold font-mono">
@@ -280,14 +284,14 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
 
                     <div className="flex space-x-1">
                       <button
-                        onClick={() => handleQuickRestock(prod.id, 10)}
+                        onClick={() => setConfirmRestock({ product: prod, delta: 10 })}
                         className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded-lg transition-colors"
                         title="Add 10 units"
                       >
                         +10
                       </button>
                       <button
-                        onClick={() => handleQuickRestock(prod.id, 50)}
+                        onClick={() => setConfirmRestock({ product: prod, delta: 50 })}
                         className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded-lg transition-colors"
                         title="Add 50 units"
                       >
@@ -417,6 +421,36 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
                   ))
                 )}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation Modal for Quick Restock */}
+      {confirmRestock && (
+        <div className="fixed inset-0 overlay-glass flex items-center justify-center p-4 z-50">
+          <div className="card max-w-sm w-full p-6 space-y-4 text-xs animate-slideUp">
+            <div className="flex items-center space-x-2 text-zinc-900 font-bold text-sm">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              <span>Confirm Stock Restock</span>
+            </div>
+            <p className="text-zinc-600 font-medium leading-relaxed">
+              Are you sure you want to add <strong className="text-emerald-700">+{confirmRestock.delta} {confirmRestock.product.unit}s</strong> to{" "}
+              <strong className="text-zinc-900">{confirmRestock.product.name}</strong>?
+            </p>
+            <div className="flex space-x-3 pt-2">
+              <button
+                onClick={handleExecuteRestock}
+                className="flex-1 py-2.5 gradient-primary text-white rounded-xl font-bold shadow-md glow-primary"
+              >
+                Confirm Restock
+              </button>
+              <button
+                onClick={() => setConfirmRestock(null)}
+                className="px-4 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl font-semibold transition-colors"
+              >
+                Cancel
+              </button>
             </div>
           </div>
         </div>

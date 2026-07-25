@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { Sidebar } from "./Sidebar";
 import { Navbar } from "./Navbar";
 import { CounterPOS } from "./CounterPOS";
 import { StoreQueue } from "./StoreQueue";
@@ -22,7 +23,6 @@ interface MainDashboardProps {
 }
 
 export const MainDashboard: React.FC<MainDashboardProps> = ({ user }) => {
-  // ADMIN lands directly on Executive Command Center ("overview")
   const defaultTab =
     user.role === "ADMIN"
       ? "overview"
@@ -33,30 +33,49 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({ user }) => {
       : "pos";
 
   const [activeTab, setActiveTab] = useState(defaultTab);
+  const [isOpenMobileMenu, setIsOpenMobileMenu] = useState(false);
 
   return (
-    <div className="min-h-screen bg-white flex flex-col">
-      <Navbar user={user} activeTab={activeTab} setActiveTab={setActiveTab} />
+    <div className="min-h-screen bg-white flex flex-col font-sans">
+      {/* Sidebar Shell */}
+      <Sidebar
+        user={user}
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        isOpenMobile={isOpenMobileMenu}
+        setIsOpenMobile={setIsOpenMobileMenu}
+      />
 
-      <main className="flex-1 py-6 animate-fadeIn" key={activeTab}>
-        {activeTab === "pos" && <CounterPOS />}
-        {activeTab === "store" && <StoreQueue />}
-        {activeTab === "delivery" && <DeliveryQueue />}
-        {activeTab === "credit" && <CreditManagement />}
-        {activeTab === "inventory" && <AdminProducts />}
-        {activeTab === "staff" && <StaffManagement />}
-        {activeTab === "overview" && <AdminAnalytics onNavigate={(tab) => setActiveTab(tab)} />}
-        {activeTab === "transactions" && <TransactionHistory userId={user.id} userRole={user.role} />}
-      </main>
+      {/* Main Content Wrap (Padded left on desktop for Sidebar) */}
+      <div className="flex-1 lg:pl-64 flex flex-col min-h-screen transition-all">
+        {/* Top Header */}
+        <Navbar
+          user={user}
+          activeTab={activeTab}
+          onOpenMobileMenu={() => setIsOpenMobileMenu(true)}
+        />
 
-      <footer className="text-zinc-400 text-xs py-4 text-center no-print">
-        <div className="max-w-7xl mx-auto px-4 flex justify-between items-center">
-          <div className="font-medium">Hikma Wholesalers · Lamu Town</div>
-          <div>
-            Need help? <span className="text-emerald-600 font-semibold">0116261116</span>
+        {/* Dynamic Component View */}
+        <main className="flex-1 py-6 animate-fadeIn" key={activeTab}>
+          {activeTab === "pos" && <CounterPOS />}
+          {activeTab === "store" && <StoreQueue />}
+          {activeTab === "delivery" && <DeliveryQueue />}
+          {activeTab === "credit" && <CreditManagement />}
+          {activeTab === "inventory" && <AdminProducts />}
+          {activeTab === "staff" && <StaffManagement />}
+          {activeTab === "overview" && <AdminAnalytics onNavigate={(tab) => setActiveTab(tab)} />}
+          {activeTab === "transactions" && <TransactionHistory userId={user.id} userRole={user.role} />}
+        </main>
+
+        <footer className="text-zinc-400 text-xs py-4 text-center border-t border-zinc-100 no-print">
+          <div className="max-w-7xl mx-auto px-4 flex justify-between items-center">
+            <div className="font-medium">Hikma Wholesalers · Lamu Town</div>
+            <div>
+              Support: <span className="text-emerald-600 font-semibold">0116261116</span>
+            </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      </div>
     </div>
   );
 };

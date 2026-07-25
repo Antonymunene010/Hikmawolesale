@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { formatCurrency } from "@/lib/utils";
 import { ThermalReceipt } from "./ThermalReceipt";
-import { Search, Plus, Minus, Trash2, Printer, CreditCard, DollarSign, Smartphone, CheckCircle, AlertCircle, ShoppingBag, Scissors, RotateCcw } from "lucide-react";
+import { Search, Plus, Minus, Trash2, Printer, CreditCard, DollarSign, Smartphone, CheckCircle, AlertCircle, ShoppingBag, Scissors, RotateCcw, ChevronUp, ChevronDown, X } from "lucide-react";
 import { ReturnProcessor } from "./ReturnProcessor";
 
 interface Product {
@@ -48,6 +48,9 @@ export const CounterPOS: React.FC = () => {
   const [upfrontMethod, setUpfrontMethod] = useState<"CASH" | "MPESA">("CASH");
   const [splitCashAmount, setSplitCashAmount] = useState<string>("");
   const [notes, setNotes] = useState("");
+
+  // Mobile Bottom Cart Drawer state
+  const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
 
   // STK Push & Modal state
   const [stkLoading, setStkLoading] = useState(false);
@@ -123,8 +126,6 @@ export const CounterPOS: React.FC = () => {
     setCart((prev) => prev.filter((item) => item.product.id !== productId));
   };
 
-  const selectedCustomer = customers.find((c) => c.id === selectedCustomerId);
-
   const handleCustomerSelect = (cust: Customer | null) => {
     if (cust) {
       setSelectedCustomerId(cust.id);
@@ -184,7 +185,6 @@ export const CounterPOS: React.FC = () => {
         throw new Error(data.error || "Failed to create order");
       }
 
-      // If full M-Pesa OR upfront M-Pesa selected, trigger STK Push
       const triggerMpesaAmount =
         paymentMethod === "MPESA" ? totalAmount : paymentMethod === "CREDIT" && upfrontMethod === "MPESA" ? parsedUpfront : 0;
 
@@ -216,6 +216,7 @@ export const CounterPOS: React.FC = () => {
       setCart([]);
       setUpfrontAmount("");
       setSplitCashAmount("");
+      setIsMobileCartOpen(false);
       fetchData();
     } catch (err: any) {
       setErrorMessage(err.message);
@@ -228,8 +229,278 @@ export const CounterPOS: React.FC = () => {
     window.print();
   };
 
+  const totalCartCount = cart.reduce((a, b) => a + b.quantity, 0);
+
+  const cartPanelContent = (
+    <div className="flex flex-col h-full justify-between">
+      {/* Cart Header */}
+      <div className="px-5 py-4 flex justify-between items-center border-b border-zinc-100">
+        <div className="flex items-center space-x-2">
+          <ShoppingBag className="h-4 w-4 text-emerald-600" />
+          <span className="font-bold text-sm text-zinc-900">Current Order</span>
+        </div>
+        <div className="flex items-center space-x-2">
+          <span className="text-xs font-semibold gradient-primary text-white px-3 py-1 rounded-full">
+            {totalCartCount} Items
+          </span>
+          <button
+            onClick={() => setIsMobileCartOpen(false)}
+            className="lg:hidden p-1 text-zinc-400 hover:text-zinc-600 rounded-lg hover:bg-zinc-100"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Cart Items List */}
+      <div className="px-5 flex-1 overflow-y-auto max-h-[260px] sm:max-h-[220px]">
+        {cart.length === 0 ? (
+          <div className="text-center py-10 text-zinc-400 text-sm font-medium">
+            Cart is empty. Select products from the catalog.
+          </div>
+        ) : (
+          cart.map((item, idx) => (
+            <div key={item.product.id} className={`py-3 flex items-center justify-between ${idx > 0 ? "border-t border-zinc-50" : ""}`}>
+              <div className="max-w-[150px] sm:max-w-[170px]">
+                <div className="font-semibold text-zinc-900 text-xs truncate">{item.product.name}</div>
+                <div className="text-[11px] text-zinc-400 font-medium">
+                  {formatCurrency(item.product.sellingPrice)} / {item.product.unit}
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <div className="flex items-center bg-zinc-100 rounded-lg p-0.5">
+                  <button
+                    onClick={() => updateQuantity(item.product.id, -1)}
+                    className="p-1.5 hover:bg-white rounded-md text-zinc-700 transition-colors"
+                  >
+                    <Minus className="h-3 w-3" />
+                  </button>
+                  <span className="px-2 font-mono text-xs font-bold text-zinc-900">{item.quantity}</span>
+                  <button
+                    onClick={() => updateQuantity(item.product.id, 1)}
+                    className="p-1.5 hover:bg-white rounded-md text-zinc-700 transition-colors"
+                  >
+                    <Plus className="h-3 w-3" />
+                  </button>
+                </div>
+
+                <span className="font-bold text-xs text-zinc-900 w-16 text-right font-mono">
+                  {formatCurrency(item.product.sellingPrice * item.quantity)}
+                </span>
+
+                <button
+                  onClick={() => removeFromCart(item.product.id)}
+                  className="text-zinc-300 hover:text-red-500 p-1 transition-colors"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Order Info & Checkout Form */}
+      <div className="p-4 sm:p-5 bg-zinc-50/80 space-y-3">
+        {/* Order Type Toggle */}
+        <div className="grid grid-cols-2 gap-2 p-1 bg-zinc-100 rounded-xl">
+          <button
+            type="button"
+            onClick={() => setOrderType("WALK_IN")}
+            className={`py-2 text-xs font-semibold rounded-lg transition-all ${
+              orderType === "WALK_IN"
+                ? "bg-white text-zinc-900 shadow-xs"
+                : "text-zinc-500 hover:text-zinc-700"
+            }`}
+          >
+            Walk-in Counter
+          </button>
+          <button
+            type="button"
+            onClick={() => setOrderType("PHONE")}
+            className={`py-2 text-xs font-semibold rounded-lg transition-all ${
+              orderType === "PHONE"
+                ? "bg-white text-zinc-900 shadow-xs"
+                : "text-zinc-500 hover:text-zinc-700"
+            }`}
+          >
+            Phone Order
+          </button>
+        </div>
+
+        {/* Customer Dropdown */}
+        <div className="space-y-1">
+          <label className="text-xs font-semibold text-zinc-600 block">Customer Account</label>
+          <select
+            value={selectedCustomerId}
+            onChange={(e) => {
+              const c = customers.find((cust) => cust.id === e.target.value);
+              handleCustomerSelect(c || null);
+            }}
+            className="w-full text-xs p-2.5 input-clean font-medium text-zinc-900"
+          >
+            <option value="">-- Guest / Walk-in --</option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.phone}) — Credit Bal: KES {c.creditBalance.toLocaleString()}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Name & Phone Inputs */}
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            type="text"
+            placeholder="Customer Name *"
+            value={customerName}
+            onChange={(e) => setCustomerName(e.target.value)}
+            className="w-full text-xs p-2.5 input-clean font-medium text-zinc-900 placeholder:text-zinc-400"
+          />
+          <input
+            type="text"
+            placeholder="Phone (07XXXXXXXX) *"
+            value={customerPhone}
+            onChange={(e) => setCustomerPhone(e.target.value)}
+            className="w-full text-xs p-2.5 input-clean font-medium text-zinc-900 placeholder:text-zinc-400"
+          />
+        </div>
+
+        {/* Payment Method Pills */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-zinc-600 block">Payment Method</label>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => setPaymentMethod("CASH")}
+              className={`py-2 text-xs font-semibold rounded-xl transition-all flex flex-col items-center justify-center space-y-0.5 ${
+                paymentMethod === "CASH"
+                  ? "gradient-primary text-white shadow-sm glow-primary"
+                  : "bg-white text-zinc-600 hover:bg-zinc-50 border border-zinc-100"
+              }`}
+            >
+              <DollarSign className="h-3.5 w-3.5" />
+              <span>Cash</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPaymentMethod("MPESA")}
+              className={`py-2 text-xs font-semibold rounded-xl transition-all flex flex-col items-center justify-center space-y-0.5 ${
+                paymentMethod === "MPESA"
+                  ? "gradient-primary text-white shadow-sm glow-primary"
+                  : "bg-white text-zinc-600 hover:bg-zinc-50 border border-zinc-100"
+              }`}
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              <span>M-Pesa</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPaymentMethod("CREDIT")}
+              className={`py-2 text-xs font-semibold rounded-xl transition-all flex flex-col items-center justify-center space-y-0.5 ${
+                paymentMethod === "CREDIT"
+                  ? "gradient-primary text-white shadow-sm glow-primary"
+                  : "bg-white text-zinc-600 hover:bg-zinc-50 border border-zinc-100"
+              }`}
+            >
+              <CreditCard className="h-3.5 w-3.5" />
+              <span>Credit</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setPaymentMethod("SPLIT")}
+            className={`w-full py-2 text-xs font-semibold rounded-xl transition-all flex items-center justify-center space-x-1.5 ${
+              paymentMethod === "SPLIT"
+                ? "bg-purple-600 text-white shadow-sm"
+                : "bg-white text-zinc-600 hover:bg-zinc-50 border border-zinc-100"
+            }`}
+          >
+            <Scissors className="h-3.5 w-3.5" />
+            <span>Split — Cash + Credit</span>
+          </button>
+        </div>
+
+        {paymentMethod === "CREDIT" && (
+          <div className="p-3 bg-amber-50 rounded-xl space-y-2 animate-fadeIn">
+            <div className="flex justify-between items-center text-xs font-semibold text-amber-900">
+              <span>Upfront Deposit</span>
+              <span className="text-[11px] text-amber-600">Optional</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                placeholder="Deposit amount"
+                value={upfrontAmount}
+                onChange={(e) => setUpfrontAmount(e.target.value)}
+                className="w-full text-xs p-2 bg-white rounded-lg font-mono text-zinc-900 focus:outline-none"
+              />
+
+              <select
+                value={upfrontMethod}
+                onChange={(e) => setUpfrontMethod(e.target.value as "CASH" | "MPESA")}
+                className="w-full text-xs p-2 bg-white rounded-lg font-medium text-zinc-900 focus:outline-none"
+              >
+                <option value="CASH">Cash Deposit</option>
+                <option value="MPESA">M-Pesa Deposit</option>
+              </select>
+            </div>
+          </div>
+        )}
+
+        {paymentMethod === "SPLIT" && (
+          <div className="p-3 bg-purple-50 rounded-xl space-y-2 animate-fadeIn">
+            <div className="flex justify-between items-center text-xs font-semibold text-purple-900">
+              <span>Cash Paid Portion</span>
+            </div>
+
+            <input
+              type="number"
+              placeholder="Cash paid amount"
+              value={splitCashAmount}
+              onChange={(e) => setSplitCashAmount(e.target.value)}
+              className="w-full text-xs p-2 bg-white rounded-lg font-mono text-zinc-900 focus:outline-none"
+            />
+          </div>
+        )}
+
+        {errorMessage && (
+          <div className="p-2.5 bg-red-50 text-red-600 text-xs font-medium rounded-xl flex items-center space-x-1.5 animate-fadeIn">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
+        {/* Total & Checkout Button */}
+        <div className="pt-2 border-t border-zinc-200/60 flex items-center justify-between">
+          <div>
+            <div className="text-[10px] text-zinc-400 font-semibold uppercase">Total Payable</div>
+            <div className="text-xl font-extrabold text-zinc-900 font-mono">{formatCurrency(totalAmount)}</div>
+          </div>
+
+          <button
+            onClick={handleCheckout}
+            disabled={isSubmitting || cart.length === 0}
+            className={`px-5 py-2.5 rounded-xl font-semibold text-xs text-white transition-all ${
+              isSubmitting || cart.length === 0
+                ? "bg-zinc-200 text-zinc-400 cursor-not-allowed"
+                : "gradient-primary glow-primary hover:glow-primary-hover active:scale-[0.98]"
+            }`}
+          >
+            {isSubmitting ? "Processing..." : "Confirm Order"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 p-4 max-w-7xl mx-auto">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 p-4 max-w-7xl mx-auto pb-24 lg:pb-6">
       {/* Product Catalog Column */}
       <div className="lg:col-span-7 space-y-5">
         {/* Search & Category Filter */}
@@ -252,7 +523,7 @@ export const CounterPOS: React.FC = () => {
                 onClick={() => setSelectedCategory(cat)}
                 className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
                   selectedCategory === cat
-                    ? "gradient-primary text-white shadow-sm"
+                    ? "gradient-primary text-white shadow-xs"
                     : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
                 }`}
               >
@@ -285,14 +556,14 @@ export const CounterPOS: React.FC = () => {
           ) : filteredProducts.length === 0 ? (
             <div className="p-12 text-center text-zinc-400 font-medium text-sm">No products found.</div>
           ) : (
-            <div className="max-h-[500px] overflow-y-auto">
+            <div className="max-h-[550px] overflow-y-auto">
               {filteredProducts.map((product) => {
                 const inCart = cart.find((i) => i.product.id === product.id);
                 const outOfStock = product.stockQuantity <= 0;
                 return (
                   <div
                     key={product.id}
-                    className="px-5 py-3.5 flex items-center justify-between hover:bg-zinc-50/80 transition-colors"
+                    className="px-5 py-3.5 flex items-center justify-between hover:bg-zinc-50/80 transition-colors border-b border-zinc-50 last:border-0"
                   >
                     <div className="space-y-0.5">
                       <div className="font-semibold text-zinc-900 text-sm">{product.name}</div>
@@ -321,7 +592,7 @@ export const CounterPOS: React.FC = () => {
                           outOfStock
                             ? "bg-zinc-100 text-zinc-300 cursor-not-allowed"
                             : inCart
-                            ? "gradient-primary text-white shadow-sm glow-primary"
+                            ? "gradient-primary text-white shadow-xs glow-primary"
                             : "bg-zinc-900 text-white hover:bg-zinc-800"
                         }`}
                       >
@@ -336,298 +607,42 @@ export const CounterPOS: React.FC = () => {
         </div>
       </div>
 
-      {/* Cart & Checkout Side Panel */}
-      <div className="lg:col-span-5 card flex flex-col justify-between overflow-hidden animate-fadeIn delay-2">
-        {/* Cart Header */}
-        <div className="px-5 py-4 flex justify-between items-center">
-          <div className="flex items-center space-x-2">
-            <ShoppingBag className="h-4 w-4 text-emerald-600" />
-            <span className="font-bold text-sm text-zinc-900">Current Order</span>
-          </div>
-          <span className="text-xs font-semibold gradient-primary text-white px-3 py-1 rounded-full">
-            {cart.reduce((a, b) => a + b.quantity, 0)} Items
-          </span>
-        </div>
-
-        {/* Cart Items List */}
-        <div className="px-5 flex-1 overflow-y-auto max-h-[220px]">
-          {cart.length === 0 ? (
-            <div className="text-center py-10 text-zinc-400 text-sm font-medium">
-              Cart is empty. Select products from the catalog.
-            </div>
-          ) : (
-            cart.map((item, idx) => (
-              <div key={item.product.id} className={`py-3 flex items-center justify-between ${idx > 0 ? "border-t border-zinc-50" : ""}`}>
-                <div className="max-w-[170px]">
-                  <div className="font-semibold text-zinc-900 text-xs truncate">{item.product.name}</div>
-                  <div className="text-[11px] text-zinc-400 font-medium">
-                    {formatCurrency(item.product.sellingPrice)} / {item.product.unit}
-                  </div>
-                </div>
-
-                <div className="flex items-center space-x-2">
-                  <div className="flex items-center bg-zinc-100 rounded-lg p-0.5">
-                    <button
-                      onClick={() => updateQuantity(item.product.id, -1)}
-                      className="p-1.5 hover:bg-white rounded-md text-zinc-700 transition-colors"
-                    >
-                      <Minus className="h-3 w-3" />
-                    </button>
-                    <span className="px-2.5 font-mono text-xs font-bold text-zinc-900">{item.quantity}</span>
-                    <button
-                      onClick={() => updateQuantity(item.product.id, 1)}
-                      className="p-1.5 hover:bg-white rounded-md text-zinc-700 transition-colors"
-                    >
-                      <Plus className="h-3 w-3" />
-                    </button>
-                  </div>
-
-                  <span className="font-bold text-xs text-zinc-900 w-16 text-right font-mono">
-                    {formatCurrency(item.product.sellingPrice * item.quantity)}
-                  </span>
-
-                  <button
-                    onClick={() => removeFromCart(item.product.id)}
-                    className="text-zinc-300 hover:text-red-500 p-1 transition-colors"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Order Info & Checkout Form */}
-        <div className="p-5 bg-zinc-50/50 space-y-3.5">
-          {/* Order Type Toggle */}
-          <div className="grid grid-cols-2 gap-2 p-1 bg-zinc-100 rounded-xl">
-            <button
-              type="button"
-              onClick={() => setOrderType("WALK_IN")}
-              className={`py-2 text-xs font-semibold rounded-lg transition-all ${
-                orderType === "WALK_IN"
-                  ? "bg-white text-zinc-900 shadow-sm"
-                  : "text-zinc-500 hover:text-zinc-700"
-              }`}
-            >
-              Walk-in Counter
-            </button>
-            <button
-              type="button"
-              onClick={() => setOrderType("PHONE")}
-              className={`py-2 text-xs font-semibold rounded-lg transition-all ${
-                orderType === "PHONE"
-                  ? "bg-white text-zinc-900 shadow-sm"
-                  : "text-zinc-500 hover:text-zinc-700"
-              }`}
-            >
-              Phone Order
-            </button>
-          </div>
-
-          {/* Customer Dropdown */}
-          <div className="space-y-1">
-            <label className="text-xs font-semibold text-zinc-600 block">Customer Account</label>
-            <select
-              value={selectedCustomerId}
-              onChange={(e) => {
-                const c = customers.find((cust) => cust.id === e.target.value);
-                handleCustomerSelect(c || null);
-              }}
-              className="w-full text-xs p-2.5 input-clean font-medium text-zinc-900"
-            >
-              <option value="">-- Guest / Walk-in --</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.phone}) — Credit Bal: KES {c.creditBalance.toLocaleString()}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Name & Phone Inputs */}
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              placeholder="Customer Name *"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              className="w-full text-xs p-2.5 input-clean font-medium text-zinc-900 placeholder:text-zinc-400"
-            />
-            <input
-              type="text"
-              placeholder="Phone (07XXXXXXXX) *"
-              value={customerPhone}
-              onChange={(e) => setCustomerPhone(e.target.value)}
-              className="w-full text-xs p-2.5 input-clean font-medium text-zinc-900 placeholder:text-zinc-400"
-            />
-          </div>
-
-          {/* Payment Method Pills */}
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-zinc-600 block">Payment Method</label>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => setPaymentMethod("CASH")}
-                className={`py-2.5 text-xs font-semibold rounded-xl transition-all flex flex-col items-center justify-center space-y-0.5 ${
-                  paymentMethod === "CASH"
-                    ? "gradient-primary text-white shadow-md glow-primary"
-                    : "bg-white text-zinc-600 hover:bg-zinc-50"
-                }`}
-                style={paymentMethod !== "CASH" ? { boxShadow: "0 1px 3px rgba(0,0,0,0.06)" } : {}}
-              >
-                <DollarSign className="h-3.5 w-3.5" />
-                <span>Cash</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPaymentMethod("MPESA")}
-                className={`py-2.5 text-xs font-semibold rounded-xl transition-all flex flex-col items-center justify-center space-y-0.5 ${
-                  paymentMethod === "MPESA"
-                    ? "gradient-primary text-white shadow-md glow-primary"
-                    : "bg-white text-zinc-600 hover:bg-zinc-50"
-                }`}
-                style={paymentMethod !== "MPESA" ? { boxShadow: "0 1px 3px rgba(0,0,0,0.06)" } : {}}
-              >
-                <Smartphone className="h-3.5 w-3.5" />
-                <span>M-Pesa STK</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPaymentMethod("CREDIT")}
-                className={`py-2.5 text-xs font-semibold rounded-xl transition-all flex flex-col items-center justify-center space-y-0.5 ${
-                  paymentMethod === "CREDIT"
-                    ? "gradient-primary text-white shadow-md glow-primary"
-                    : "bg-white text-zinc-600 hover:bg-zinc-50"
-                }`}
-                style={paymentMethod !== "CREDIT" ? { boxShadow: "0 1px 3px rgba(0,0,0,0.06)" } : {}}
-              >
-                <CreditCard className="h-3.5 w-3.5" />
-                <span>Credit</span>
-              </button>
-            </div>
-
-            {/* Split Payment Option */}
-            <button
-              type="button"
-              onClick={() => setPaymentMethod("SPLIT")}
-              className={`w-full py-2.5 text-xs font-semibold rounded-xl transition-all flex items-center justify-center space-x-1.5 ${
-                paymentMethod === "SPLIT"
-                  ? "bg-purple-600 text-white shadow-md"
-                  : "bg-white text-zinc-600 hover:bg-zinc-50"
-              }`}
-              style={paymentMethod !== "SPLIT" ? { boxShadow: "0 1px 3px rgba(0,0,0,0.06)" } : {}}
-            >
-              <Scissors className="h-3.5 w-3.5" />
-              <span>Split — Cash + Credit</span>
-            </button>
-          </div>
-
-          {/* Upfront Deposit Input for Credit Payment Method */}
-          {paymentMethod === "CREDIT" && (
-            <div className="p-3.5 bg-amber-50 rounded-xl space-y-2 animate-fadeIn">
-              <div className="flex justify-between items-center text-xs font-semibold text-amber-900">
-                <span>Upfront Deposit</span>
-                <span className="text-[11px] text-amber-600">Optional</span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="number"
-                  placeholder="Deposit (e.g. 2000)"
-                  value={upfrontAmount}
-                  onChange={(e) => setUpfrontAmount(e.target.value)}
-                  className="w-full text-xs p-2.5 bg-white rounded-lg font-mono text-zinc-900 focus:outline-none focus:ring-2 focus:ring-amber-300"
-                />
-
-                <select
-                  value={upfrontMethod}
-                  onChange={(e) => setUpfrontMethod(e.target.value as "CASH" | "MPESA")}
-                  className="w-full text-xs p-2.5 bg-white rounded-lg font-medium text-zinc-900 focus:outline-none"
-                >
-                  <option value="CASH">Cash Deposit</option>
-                  <option value="MPESA">M-Pesa Deposit</option>
-                </select>
-              </div>
-
-              {parsedUpfront > 0 && (
-                <div className="text-[11px] space-y-0.5 text-amber-800 pt-1.5 border-t border-amber-200/60">
-                  <div className="flex justify-between">
-                    <span>Upfront Paid Now:</span>
-                    <span className="font-semibold font-mono">{formatCurrency(parsedUpfront)}</span>
-                  </div>
-                  <div className="flex justify-between font-semibold text-amber-900">
-                    <span>Net Credit Added:</span>
-                    <span className="font-mono">{formatCurrency(netCreditBalance)}</span>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Split Payment Input */}
-          {paymentMethod === "SPLIT" && (
-            <div className="p-3.5 bg-purple-50 rounded-xl space-y-2 animate-fadeIn">
-              <div className="flex justify-between items-center text-xs font-semibold text-purple-900">
-                <span>Cash + Credit Split</span>
-                <span className="text-[11px] text-purple-600">Enter cash amount paid</span>
-              </div>
-
-              <input
-                type="number"
-                placeholder="Cash amount paid (e.g. 6000)"
-                value={splitCashAmount}
-                onChange={(e) => setSplitCashAmount(e.target.value)}
-                className="w-full text-xs p-2.5 bg-white rounded-lg font-mono text-zinc-900 focus:outline-none focus:ring-2 focus:ring-purple-300"
-              />
-
-              {parsedSplitCash > 0 && (
-                <div className="text-[11px] space-y-0.5 text-purple-800 pt-1.5 border-t border-purple-200/60">
-                  <div className="flex justify-between">
-                    <span>Cash Paid:</span>
-                    <span className="font-semibold font-mono">{formatCurrency(parsedSplitCash)}</span>
-                  </div>
-                  <div className="flex justify-between font-semibold text-purple-900">
-                    <span>Credit Balance:</span>
-                    <span className="font-mono">{formatCurrency(splitCreditBalance)}</span>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {errorMessage && (
-            <div className="p-3 bg-red-50 text-red-600 text-xs font-medium rounded-xl flex items-center space-x-1.5 animate-fadeIn">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
-
-          {/* Total & Confirm Order */}
-          <div className="pt-3 border-t border-zinc-200/60 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] text-zinc-400 font-semibold uppercase">Total Payable</div>
-              <div className="text-2xl font-extrabold text-zinc-900 font-mono">{formatCurrency(totalAmount)}</div>
-            </div>
-
-            <button
-              onClick={handleCheckout}
-              disabled={isSubmitting || cart.length === 0}
-              className={`px-6 py-3 rounded-xl font-semibold text-sm text-white transition-all ${
-                isSubmitting || cart.length === 0
-                  ? "bg-zinc-200 text-zinc-400 cursor-not-allowed"
-                  : "gradient-primary glow-primary hover:glow-primary-hover active:scale-[0.98]"
-              }`}
-            >
-              {isSubmitting ? "Processing..." : "Confirm & Print"}
-            </button>
-          </div>
-        </div>
+      {/* Desktop Cart Side Panel */}
+      <div className="hidden lg:block lg:col-span-5 card overflow-hidden animate-fadeIn delay-2">
+        {cartPanelContent}
       </div>
+
+      {/* Mobile Sticky Floating Cart Bar */}
+      {cart.length > 0 && (
+        <div className="lg:hidden fixed bottom-4 left-4 right-4 z-40 animate-slideUp">
+          <button
+            onClick={() => setIsMobileCartOpen(true)}
+            className="w-full py-3.5 px-5 gradient-primary text-white rounded-2xl font-bold text-xs flex items-center justify-between shadow-xl glow-primary active:scale-[0.98] transition-all"
+          >
+            <div className="flex items-center space-x-2">
+              <ShoppingBag className="h-4 w-4" />
+              <span>View Cart ({totalCartCount} Items)</span>
+            </div>
+            <div className="flex items-center space-x-1.5 font-mono text-sm font-black">
+              <span>{formatCurrency(totalAmount)}</span>
+              <ChevronUp className="h-4 w-4" />
+            </div>
+          </button>
+        </div>
+      )}
+
+      {/* Mobile Cart Expandable Bottom Sheet Drawer */}
+      {isMobileCartOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex items-end">
+          <div
+            className="fixed inset-0 bg-zinc-950/40 backdrop-blur-xs animate-fadeIn"
+            onClick={() => setIsMobileCartOpen(false)}
+          />
+          <div className="relative w-full bg-white rounded-t-3xl max-h-[85vh] flex flex-col z-10 animate-slideUp overflow-hidden shadow-2xl">
+            {cartPanelContent}
+          </div>
+        </div>
+      )}
 
       {/* Thermal Receipt Modal */}
       {completedOrder && (

@@ -52,6 +52,9 @@ export const AdminProducts: React.FC = () => {
   // Reorder Sheet Modal state
   const [showReorderModal, setShowReorderModal] = useState(false);
 
+  // Confirmation Modal state for Quick Restock
+  const [confirmRestock, setConfirmRestock] = useState<{ product: Product; delta: number } | null>(null);
+
   useEffect(() => {
     fetchProducts();
   }, []);
@@ -138,14 +141,16 @@ export const AdminProducts: React.FC = () => {
     }
   };
 
-  const handleQuickRestock = async (product: Product, delta: number) => {
+  const handleExecuteRestock = async () => {
+    if (!confirmRestock) return;
     try {
-      const res = await fetch(`/api/products/${product.id}`, {
+      const res = await fetch(`/api/products/${confirmRestock.product.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stockAdjustment: delta }),
+        body: JSON.stringify({ stockAdjustment: confirmRestock.delta }),
       });
       if (res.ok) {
+        setConfirmRestock(null);
         fetchProducts();
       }
     } catch (err) {
@@ -311,14 +316,14 @@ export const AdminProducts: React.FC = () => {
                       <td className="p-4 text-center whitespace-nowrap">
                         <div className="inline-flex space-x-1">
                           <button
-                            onClick={() => handleQuickRestock(p, 10)}
+                            onClick={() => setConfirmRestock({ product: p, delta: 10 })}
                             className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-semibold rounded-lg transition-colors"
                             title="Add 10 units"
                           >
                             +10
                           </button>
                           <button
-                            onClick={() => handleQuickRestock(p, 50)}
+                            onClick={() => setConfirmRestock({ product: p, delta: 50 })}
                             className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-semibold rounded-lg transition-colors"
                             title="Add 50 units"
                           >
@@ -345,6 +350,36 @@ export const AdminProducts: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {/* Confirmation Modal for Quick Restock */}
+      {confirmRestock && (
+        <div className="fixed inset-0 overlay-glass flex items-center justify-center p-4 z-50">
+          <div className="card max-w-sm w-full p-6 space-y-4 text-xs animate-slideUp">
+            <div className="flex items-center space-x-2 text-zinc-900 font-bold text-sm">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              <span>Confirm Stock Restock</span>
+            </div>
+            <p className="text-zinc-600 font-medium leading-relaxed">
+              Are you sure you want to add <strong className="text-emerald-700">+{confirmRestock.delta} {confirmRestock.product.unit}s</strong> to{" "}
+              <strong className="text-zinc-900">{confirmRestock.product.name}</strong>?
+            </p>
+            <div className="flex space-x-3 pt-2">
+              <button
+                onClick={handleExecuteRestock}
+                className="flex-1 py-2.5 gradient-primary text-white rounded-xl font-bold shadow-md glow-primary"
+              >
+                Confirm Restock
+              </button>
+              <button
+                onClick={() => setConfirmRestock(null)}
+                className="px-4 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl font-semibold transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Supplier Reorder Sheet Modal */}
       {showReorderModal && (

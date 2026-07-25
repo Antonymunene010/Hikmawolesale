@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { formatCurrency, formatDate, exportToCSV } from "@/lib/utils";
-import { Receipt, Calendar, Filter, TrendingUp, DollarSign, Smartphone, CreditCard, ChevronDown, ChevronUp, RefreshCw, Download } from "lucide-react";
+import { Receipt, Calendar, Filter, TrendingUp, DollarSign, Smartphone, CreditCard, RefreshCw, Download, Printer, X, User, Phone, MapPin } from "lucide-react";
+import { ThermalReceipt } from "./ThermalReceipt";
 
 interface Order {
   id: string;
@@ -15,8 +16,10 @@ interface Order {
   orderType: string;
   totalAmount: number;
   amountPaid: number;
+  notes?: string | null;
   createdAt: string;
   createdBy: { id: string; name: string; role: string };
+  customer?: { id: string; name: string; phone: string; location: string } | null;
   items: Array<{
     productName: string;
     unit: string;
@@ -34,7 +37,9 @@ interface TransactionHistoryProps {
 export const TransactionHistory: React.FC<TransactionHistoryProps> = ({ userId, userRole }) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
-  const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
+
+  // Selected Order for Detail Modal
+  const [selectedOrderDetail, setSelectedOrderDetail] = useState<Order | null>(null);
 
   // Filters
   const [dateRange, setDateRange] = useState<"today" | "week" | "month" | "all">("today");
@@ -76,7 +81,6 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({ userId, 
         if (dateTo) params.set("dateTo", dateTo);
       }
 
-      // Counter staff only see their own orders
       if (userRole === "COUNTER" && userId) {
         params.set("createdById", userId);
       }
@@ -110,8 +114,8 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({ userId, 
       "Payment Method",
       "Payment Status",
       "Order Status",
-      "Processed By",
-      "Date",
+      "Served By Staff",
+      "Timestamp",
     ];
 
     const rows = orders.map((o) => [
@@ -178,7 +182,7 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({ userId, 
       {/* Header */}
       <div className="card p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 animate-fadeIn">
         <div className="flex items-center space-x-3.5">
-          <div className="gradient-primary text-white p-3 rounded-xl shadow-sm">
+          <div className="gradient-primary text-white p-3 rounded-xl shadow-xs">
             <Receipt className="h-6 w-6" />
           </div>
           <div>
@@ -192,7 +196,7 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({ userId, 
         <div className="flex items-center space-x-2">
           <button
             onClick={handleExportCSV}
-            className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-colors shadow-sm"
+            className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-colors shadow-xs"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Export CSV</span>
@@ -240,7 +244,7 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({ userId, 
               onClick={() => setDateRange(range)}
               className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all ${
                 dateRange === range
-                  ? "gradient-primary text-white shadow-sm"
+                  ? "gradient-primary text-white shadow-xs"
                   : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
               }`}
             >
@@ -282,144 +286,188 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({ userId, 
                 <th className="p-4 text-right">Paid</th>
                 <th className="p-4 text-center">Payment</th>
                 <th className="p-4 text-center">Status</th>
-                {userRole === "ADMIN" && <th className="p-4">Staff</th>}
-                <th className="p-4">Date</th>
-                <th className="p-4 w-8"></th>
+                {userRole === "ADMIN" && <th className="p-4">Served By</th>}
+                <th className="p-4">Date & Time</th>
               </tr>
             </thead>
             <tbody className="font-medium">
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="p-12 text-center text-zinc-400">Loading transactions...</td>
+                  <td colSpan={9} className="p-12 text-center text-zinc-400">Loading transactions...</td>
                 </tr>
               ) : orders.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="p-12 text-center text-zinc-400">No transactions found for this period.</td>
+                  <td colSpan={9} className="p-12 text-center text-zinc-400">No transactions found for this period.</td>
                 </tr>
               ) : (
                 orders.map((order) => (
-                  <React.Fragment key={order.id}>
-                    <tr
-                      onClick={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
-                      className="cursor-pointer transition-colors"
-                    >
-                      <td className="p-4 font-mono font-semibold text-zinc-900 whitespace-nowrap">{order.orderNumber}</td>
-                      <td className="p-4">
-                        <div className="font-semibold text-zinc-900">{order.customerName}</div>
-                        <div className="text-[11px] text-zinc-400 font-mono">{order.customerPhone}</div>
+                  <tr
+                    key={order.id}
+                    onClick={() => setSelectedOrderDetail(order)}
+                    className="cursor-pointer transition-colors hover:bg-zinc-50/80"
+                  >
+                    <td className="p-4 font-mono font-semibold text-zinc-900 whitespace-nowrap">{order.orderNumber}</td>
+                    <td className="p-4">
+                      <div className="font-semibold text-zinc-900">{order.customerName}</div>
+                      <div className="text-[11px] text-zinc-400 font-mono">{order.customerPhone}</div>
+                    </td>
+                    <td className="p-4 text-center font-semibold text-zinc-900">{order.items.length}</td>
+                    <td className="p-4 text-right font-bold text-zinc-900 font-mono whitespace-nowrap">
+                      {formatCurrency(order.totalAmount)}
+                    </td>
+                    <td className="p-4 text-right font-semibold text-emerald-600 font-mono whitespace-nowrap">
+                      {formatCurrency(order.amountPaid)}
+                    </td>
+                    <td className="p-4 text-center whitespace-nowrap">
+                      <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full uppercase ${paymentColor(order.paymentMethod)}`}>
+                        {order.paymentMethod === "SPLIT" ? "CASH+CREDIT" : order.paymentMethod}
+                      </span>
+                    </td>
+                    <td className="p-4 text-center whitespace-nowrap">
+                      <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full uppercase ${statusColor(order.status)}`}>
+                        {order.status}
+                      </span>
+                    </td>
+                    {userRole === "ADMIN" && (
+                      <td className="p-4 text-xs text-zinc-500 font-medium whitespace-nowrap">
+                        {order.createdBy?.name || "—"}
                       </td>
-                      <td className="p-4 text-center font-semibold text-zinc-900">{order.items.length}</td>
-                      <td className="p-4 text-right font-bold text-zinc-900 font-mono whitespace-nowrap">
-                        {formatCurrency(order.totalAmount)}
-                      </td>
-                      <td className="p-4 text-right font-semibold text-emerald-600 font-mono whitespace-nowrap">
-                        {formatCurrency(order.amountPaid)}
-                      </td>
-                      <td className="p-4 text-center whitespace-nowrap">
-                        <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full uppercase ${paymentColor(order.paymentMethod)}`}>
-                          {order.paymentMethod === "SPLIT" ? "CASH+CREDIT" : order.paymentMethod}
-                        </span>
-                      </td>
-                      <td className="p-4 text-center whitespace-nowrap">
-                        <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full uppercase ${statusColor(order.status)}`}>
-                          {order.status}
-                        </span>
-                      </td>
-                      {userRole === "ADMIN" && (
-                        <td className="p-4 text-xs text-zinc-500 font-medium whitespace-nowrap">
-                          {order.createdBy?.name || "—"}
-                        </td>
-                      )}
-                      <td className="p-4 text-xs text-zinc-400 whitespace-nowrap">{formatDate(order.createdAt)}</td>
-                      <td className="p-4 text-zinc-400">
-                        {expandedOrder === order.id ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                      </td>
-                    </tr>
-
-                    {/* Expanded Row */}
-                    {expandedOrder === order.id && (
-                      <tr>
-                        <td colSpan={10} className="px-6 py-5 bg-zinc-50/50">
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fadeIn">
-                            <div className="space-y-2">
-                              <div className="text-xs font-bold text-zinc-700">Order Items</div>
-                              <div className="rounded-xl overflow-hidden bg-white" style={{ boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
-                                <table className="w-full text-xs">
-                                  <thead className="bg-zinc-50 text-[10px] font-semibold text-zinc-500 uppercase">
-                                    <tr>
-                                      <th className="p-2.5 text-left">Product</th>
-                                      <th className="p-2.5 text-center">Qty</th>
-                                      <th className="p-2.5 text-right">Unit Price</th>
-                                      <th className="p-2.5 text-right">Line Total</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {order.items.map((item, idx) => (
-                                      <tr key={idx}>
-                                        <td className="p-2.5 font-semibold text-zinc-900">
-                                          {item.productName}
-                                          <span className="text-zinc-400 font-normal ml-1">({item.unit})</span>
-                                        </td>
-                                        <td className="p-2.5 text-center font-mono font-semibold">{item.quantity}</td>
-                                        <td className="p-2.5 text-right font-mono text-zinc-500">{formatCurrency(item.unitPrice)}</td>
-                                        <td className="p-2.5 text-right font-mono font-semibold text-zinc-900">{formatCurrency(item.totalPrice)}</td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
-                              </div>
-                            </div>
-
-                            <div className="space-y-2">
-                              <div className="text-xs font-bold text-zinc-700">Payment Details</div>
-                              <div className="bg-white rounded-xl p-4 space-y-2 text-xs" style={{ boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
-                                <div className="flex justify-between">
-                                  <span className="text-zinc-500">Order Total:</span>
-                                  <span className="font-semibold font-mono">{formatCurrency(order.totalAmount)}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                  <span className="text-zinc-500">Amount Paid:</span>
-                                  <span className="font-semibold font-mono text-emerald-600">{formatCurrency(order.amountPaid)}</span>
-                                </div>
-                                {order.totalAmount > order.amountPaid && (
-                                  <div className="flex justify-between">
-                                    <span className="text-zinc-500">Credit Balance:</span>
-                                    <span className="font-semibold font-mono text-amber-600">
-                                      {formatCurrency(order.totalAmount - order.amountPaid)}
-                                    </span>
-                                  </div>
-                                )}
-                                <div className="flex justify-between border-t border-zinc-100 pt-2">
-                                  <span className="text-zinc-500">Payment Method:</span>
-                                  <span className="font-semibold uppercase">
-                                    {order.paymentMethod === "SPLIT" ? "Cash + Credit" : order.paymentMethod}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between">
-                                  <span className="text-zinc-500">Payment Status:</span>
-                                  <span className="font-semibold uppercase">{order.paymentStatus}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                  <span className="text-zinc-500">Order Type:</span>
-                                  <span className="font-semibold uppercase">{order.orderType === "PHONE" ? "Phone" : "Walk-In"}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                  <span className="text-zinc-500">Processed By:</span>
-                                  <span className="font-semibold">{order.createdBy?.name || "—"}</span>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
                     )}
-                  </React.Fragment>
+                    <td className="p-4 text-xs text-zinc-400 whitespace-nowrap">{formatDate(order.createdAt)}</td>
+                  </tr>
                 ))
               )}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* Rich Transaction Detail Modal/Sheet */}
+      {selectedOrderDetail && (
+        <div className="fixed inset-0 overlay-glass flex items-center justify-center p-4 z-50 overflow-y-auto">
+          <div className="card max-w-lg w-full p-6 space-y-5 animate-slideUp max-h-[90vh] flex flex-col">
+            <div className="flex justify-between items-center pb-3 border-b border-zinc-100">
+              <div>
+                <span className="font-mono font-bold text-base text-zinc-900">Order #{selectedOrderDetail.orderNumber}</span>
+                <p className="text-xs text-zinc-400 font-medium">{formatDate(selectedOrderDetail.createdAt)}</p>
+              </div>
+              <button
+                onClick={() => setSelectedOrderDetail(null)}
+                className="text-zinc-400 hover:text-zinc-600 font-bold p-1.5 rounded-lg hover:bg-zinc-100 transition-colors"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto flex-1 space-y-4 pr-1">
+              {/* Customer & Staff Attribution Cards */}
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="p-3 bg-zinc-50 rounded-xl space-y-1">
+                  <div className="text-[10px] font-bold text-zinc-400 uppercase">Customer Details</div>
+                  <div className="font-semibold text-zinc-900">{selectedOrderDetail.customerName}</div>
+                  <div className="text-zinc-500 font-mono text-[11px] flex items-center space-x-1">
+                    <Phone className="h-3 w-3 text-zinc-400" />
+                    <span>{selectedOrderDetail.customerPhone}</span>
+                  </div>
+                  {selectedOrderDetail.customer?.location && (
+                    <div className="text-zinc-500 text-[11px] flex items-center space-x-1">
+                      <MapPin className="h-3 w-3 text-zinc-400" />
+                      <span>{selectedOrderDetail.customer.location}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-3 bg-emerald-50/60 rounded-xl space-y-1">
+                  <div className="text-[10px] font-bold text-emerald-700 uppercase">Staff Attribution</div>
+                  <div className="font-semibold text-zinc-900 flex items-center space-x-1">
+                    <User className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>{selectedOrderDetail.createdBy?.name || "System"}</span>
+                  </div>
+                  <div className="text-emerald-700 text-[11px] font-semibold uppercase">
+                    Role: {selectedOrderDetail.createdBy?.role || "Staff"}
+                  </div>
+                </div>
+              </div>
+
+              {/* Order Items Table */}
+              <div className="space-y-2">
+                <div className="text-xs font-bold text-zinc-800">Purchased Items ({selectedOrderDetail.items.length})</div>
+                <div className="rounded-xl overflow-hidden bg-white border border-zinc-100">
+                  <table className="w-full text-xs">
+                    <thead className="bg-zinc-50 text-[10px] font-semibold text-zinc-500 uppercase">
+                      <tr>
+                        <th className="p-2.5 text-left">Product</th>
+                        <th className="p-2.5 text-center">Qty</th>
+                        <th className="p-2.5 text-right">Unit Price</th>
+                        <th className="p-2.5 text-right">Line Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedOrderDetail.items.map((item, idx) => (
+                        <tr key={idx} className="border-t border-zinc-50">
+                          <td className="p-2.5 font-semibold text-zinc-900">
+                            {item.productName}
+                            <span className="text-zinc-400 font-normal ml-1">({item.unit})</span>
+                          </td>
+                          <td className="p-2.5 text-center font-mono font-bold">{item.quantity}</td>
+                          <td className="p-2.5 text-right font-mono text-zinc-500">{formatCurrency(item.unitPrice)}</td>
+                          <td className="p-2.5 text-right font-mono font-bold text-zinc-900">{formatCurrency(item.totalPrice)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Payment Summary */}
+              <div className="p-4 bg-zinc-50 rounded-xl space-y-2 text-xs">
+                <div className="flex justify-between font-medium">
+                  <span className="text-zinc-500">Total Order Amount:</span>
+                  <span className="font-mono font-bold text-zinc-900">{formatCurrency(selectedOrderDetail.totalAmount)}</span>
+                </div>
+                <div className="flex justify-between font-medium">
+                  <span className="text-zinc-500">Amount Paid:</span>
+                  <span className="font-mono font-semibold text-emerald-600">{formatCurrency(selectedOrderDetail.amountPaid)}</span>
+                </div>
+                {selectedOrderDetail.totalAmount > selectedOrderDetail.amountPaid && (
+                  <div className="flex justify-between font-medium">
+                    <span className="text-zinc-500">Credit Balance Added:</span>
+                    <span className="font-mono font-bold text-amber-600">
+                      {formatCurrency(selectedOrderDetail.totalAmount - selectedOrderDetail.amountPaid)}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between border-t border-zinc-200/80 pt-2 font-medium">
+                  <span className="text-zinc-500">Payment Method:</span>
+                  <span className="font-semibold uppercase">
+                    {selectedOrderDetail.paymentMethod === "SPLIT" ? "Cash + Credit" : selectedOrderDetail.paymentMethod}
+                  </span>
+                </div>
+                <div className="flex justify-between font-medium">
+                  <span className="text-zinc-500">Order Status:</span>
+                  <span className="font-semibold uppercase">{selectedOrderDetail.status}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-zinc-100 flex space-x-3">
+              <button
+                onClick={() => window.print()}
+                className="flex-1 py-3 gradient-primary text-white rounded-xl font-semibold text-xs flex items-center justify-center space-x-2 shadow-md glow-primary"
+              >
+                <Printer className="h-4 w-4" />
+                <span>Print Receipt</span>
+              </button>
+              <button
+                onClick={() => setSelectedOrderDetail(null)}
+                className="px-4 py-3 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl font-semibold text-xs transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
