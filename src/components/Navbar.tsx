@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useRouter } from "next/navigation";
-import { Store, ShoppingCart, Warehouse, Truck, Users, Package, BarChart3, LogOut, Phone } from "lucide-react";
+import { Store, ShoppingCart, Warehouse, Truck, Users, Package, BarChart3, LogOut, Phone, Receipt } from "lucide-react";
 
 interface NavbarProps {
   user: {
@@ -28,6 +28,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, activeTab, setActiveTab })
     { id: "store", label: "Store Queue", icon: Warehouse, roles: ["ADMIN", "STORE"] },
     { id: "delivery", label: "Deliveries", icon: Truck, roles: ["ADMIN", "DELIVERY"] },
     { id: "credit", label: "Credit Accounts", icon: Users, roles: ["ADMIN", "COUNTER"] },
+    { id: "transactions", label: "Transactions", icon: Receipt, roles: ["ADMIN", "COUNTER"] },
     { id: "inventory", label: "Inventory", icon: Package, roles: ["ADMIN", "STORE"] },
     { id: "analytics", label: "Overview", icon: BarChart3, roles: ["ADMIN"] },
   ];

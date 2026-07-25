@@ -11,12 +11,26 @@ export async function GET(req: Request) {
     const paymentStatus = searchParams.get("paymentStatus");
     const customerId = searchParams.get("customerId");
     const orderType = searchParams.get("orderType");
+    const createdById = searchParams.get("createdById");
+    const dateFrom = searchParams.get("dateFrom");
+    const dateTo = searchParams.get("dateTo");
 
     const where: any = {};
     if (status) where.status = status;
     if (paymentStatus) where.paymentStatus = paymentStatus;
     if (customerId) where.customerId = customerId;
     if (orderType) where.orderType = orderType;
+    if (createdById) where.createdById = createdById;
+
+    if (dateFrom || dateTo) {
+      where.createdAt = {};
+      if (dateFrom) where.createdAt.gte = new Date(dateFrom);
+      if (dateTo) {
+        const end = new Date(dateTo);
+        end.setHours(23, 59, 59, 999);
+        where.createdAt.lte = end;
+      }
+    }
 
     const orders = await db.order.findMany({
       where,
@@ -48,11 +62,12 @@ export async function POST(req: Request) {
       customerId,
       customerName,
       customerPhone,
-      orderType, // WALK_IN or PHONE
-      paymentMethod, // CASH, MPESA, CREDIT
-      upfrontAmount: rawUpfront, // Deposit paid upfront
-      upfrontMethod, // CASH or MPESA for upfront deposit
-      items, // [{ productId, quantity }]
+      orderType,
+      paymentMethod, // CASH, MPESA, CREDIT, SPLIT
+      upfrontAmount: rawUpfront,
+      upfrontMethod,
+      cashAmount: rawCashAmount, // For SPLIT: how much cash the customer pays
+      items,
       notes,
     } = await req.json();
 
@@ -60,7 +75,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Customer info and order items are required" }, { status: 400 });
     }
 
-    // 1. Verify staff user exists in database for createdById relation
+    // 1. Verify staff user exists
     let dbUser = await db.user.findUnique({ where: { id: user.id } });
     if (!dbUser) {
       dbUser = await db.user.findFirst({ where: { isActive: true } });
@@ -120,22 +135,41 @@ export async function POST(req: Request) {
       });
     }
 
-    // Handle Upfront Deposit & Credit Calculation
+    // 4. Calculate payment amounts based on method
+    const isCash = paymentMethod === "CASH";
+    const isMpesa = paymentMethod === "MPESA";
     const isCredit = paymentMethod === "CREDIT";
-    const isPaidInFull = paymentMethod === "CASH";
-    const upfrontAmount = isCredit && rawUpfront ? Math.min(totalAmount, Math.max(0, parseFloat(rawUpfront))) : 0;
-    const netCreditAmount = isCredit ? totalAmount - upfrontAmount : 0;
+    const isSplit = paymentMethod === "SPLIT";
 
-    if (isCredit) {
+    let amountPaid = 0;
+    let creditAmount = 0;
+
+    if (isCash) {
+      amountPaid = totalAmount;
+    } else if (isMpesa) {
+      amountPaid = totalAmount;
+    } else if (isCredit) {
+      const upfrontAmount = rawUpfront ? Math.min(totalAmount, Math.max(0, parseFloat(rawUpfront))) : 0;
+      amountPaid = upfrontAmount;
+      creditAmount = totalAmount - upfrontAmount;
+    } else if (isSplit) {
+      const cashAmount = rawCashAmount ? Math.min(totalAmount, Math.max(0, parseFloat(rawCashAmount))) : 0;
+      if (cashAmount <= 0) {
+        return NextResponse.json({ error: "Cash amount is required for split payment" }, { status: 400 });
+      }
+      amountPaid = cashAmount;
+      creditAmount = totalAmount - cashAmount;
+    }
+
+    // Validate credit limit for CREDIT and SPLIT methods
+    if ((isCredit || isSplit) && creditAmount > 0) {
       if (!customer) {
         return NextResponse.json({ error: "Registered customer account required for credit orders" }, { status: 400 });
       }
       const availableCredit = customer.creditLimit - customer.creditBalance;
-      if (netCreditAmount > availableCredit) {
+      if (creditAmount > availableCredit) {
         return NextResponse.json(
-          {
-            error: `Net credit (KES ${netCreditAmount.toLocaleString()}) exceeds available credit (KES ${availableCredit.toLocaleString()}).`,
-          },
+          { error: `Credit amount (KES ${creditAmount.toLocaleString()}) exceeds available credit (KES ${availableCredit.toLocaleString()}).` },
           { status: 400 }
         );
       }
@@ -145,23 +179,22 @@ export async function POST(req: Request) {
 
     // Determine payment status
     let paymentStatus: "UNPAID" | "PARTIAL" | "PAID" | "CREDIT" = "UNPAID";
-    if (isPaidInFull) {
+    if (isCash || isMpesa) {
       paymentStatus = "PAID";
     } else if (isCredit) {
-      if (upfrontAmount >= totalAmount) {
+      if (amountPaid >= totalAmount) {
         paymentStatus = "PAID";
-      } else if (upfrontAmount > 0) {
+      } else if (amountPaid > 0) {
         paymentStatus = "PARTIAL";
       } else {
         paymentStatus = "CREDIT";
       }
+    } else if (isSplit) {
+      paymentStatus = "PARTIAL";
     }
-
-    const amountPaid = isPaidInFull ? totalAmount : upfrontAmount;
 
     // Execute order creation in database transaction
     const newOrder = await db.$transaction(async (tx) => {
-      // Create order with validated createdById and customerId
       const createdOrder = await tx.order.create({
         data: {
           orderNumber,
@@ -190,50 +223,54 @@ export async function POST(req: Request) {
       for (const item of items) {
         await tx.product.update({
           where: { id: item.productId },
-          data: {
-            stockQuantity: {
-              decrement: item.quantity,
-            },
-          },
+          data: { stockQuantity: { decrement: item.quantity } },
         });
       }
 
-      // Update customer credit balance by net credit amount
-      if (isCredit && validCustomerId && netCreditAmount > 0) {
+      // Update credit balance for CREDIT or SPLIT methods
+      if ((isCredit || isSplit) && validCustomerId && creditAmount > 0) {
         const updatedCust = await tx.customer.update({
           where: { id: validCustomerId },
-          data: {
-            creditBalance: {
-              increment: netCreditAmount,
-            },
-          },
+          data: { creditBalance: { increment: creditAmount } },
         });
+
+        const description = isSplit
+          ? `Split order #${orderNumber} (Total: KES ${totalAmount.toLocaleString()}, Cash: KES ${amountPaid.toLocaleString()}, Credit: KES ${creditAmount.toLocaleString()})`
+          : amountPaid > 0
+          ? `Credit order #${orderNumber} (Total: KES ${totalAmount.toLocaleString()}, Deposit: KES ${amountPaid.toLocaleString()})`
+          : `Credit order #${orderNumber}`;
 
         await tx.creditLedger.create({
           data: {
             customerId: validCustomerId,
             orderId: createdOrder.id,
             type: "CHARGE",
-            amount: netCreditAmount,
+            amount: creditAmount,
             runningBalance: updatedCust.creditBalance,
-            description:
-              upfrontAmount > 0
-                ? `Credit order #${orderNumber} (Total: KES ${totalAmount.toLocaleString()}, Deposit: KES ${upfrontAmount.toLocaleString()})`
-                : `Credit order #${orderNumber}`,
+            description,
           },
         });
       }
 
-      // Log payment record for upfront deposit or full cash payment
+      // Log payment record for cash portion
       if (amountPaid > 0 && validCustomerId) {
+        const payMethod = isSplit ? "CASH" : isCash ? "CASH" : isCredit ? (upfrontMethod || "CASH") : "MPESA";
+        const payNotes = isSplit
+          ? `Cash portion of split payment`
+          : isCash
+          ? "Full cash payment"
+          : isCredit && amountPaid < totalAmount
+          ? `Upfront deposit (${upfrontMethod || "CASH"})`
+          : "Full payment";
+
         await tx.payment.create({
           data: {
             orderId: createdOrder.id,
             customerId: validCustomerId,
             amount: amountPaid,
-            method: isPaidInFull ? "CASH" : upfrontMethod || "CASH",
+            method: payMethod as any,
             status: "COMPLETED",
-            notes: isPaidInFull ? "Full cash payment" : `Upfront deposit (${upfrontMethod || "CASH"})`,
+            notes: payNotes,
           },
         });
       }

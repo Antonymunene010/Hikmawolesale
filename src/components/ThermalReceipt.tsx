@@ -26,7 +26,9 @@ interface ThermalReceiptProps {
 }
 
 export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({ order }) => {
-  const remainingCredit = order.paymentMethod === "CREDIT" ? Math.max(0, order.totalAmount - order.amountPaid) : 0;
+  const isSplit = order.paymentMethod === "SPLIT";
+  const isCredit = order.paymentMethod === "CREDIT";
+  const creditBalance = (isSplit || isCredit) ? Math.max(0, order.totalAmount - order.amountPaid) : 0;
 
   return (
     <div className="thermal-receipt bg-white text-black font-mono text-[11px] p-2 max-w-[80mm] mx-auto border border-dashed border-gray-300">
@@ -86,30 +88,54 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({ order }) => {
         </tbody>
       </table>
 
-      {/* Totals & Upfront Deposit Breakdown */}
+      {/* Totals & Payment Breakdown */}
       <div className="space-y-1 border-b border-black pb-2 mb-2 text-[11px]">
         <div className="flex justify-between font-bold text-xs">
           <span>TOTAL AMOUNT:</span>
           <span>{formatCurrency(order.totalAmount)}</span>
         </div>
 
-        {order.amountPaid > 0 && order.paymentMethod === "CREDIT" && (
-          <div className="flex justify-between text-[10px] font-semibold text-emerald-800">
-            <span>UPFRONT DEPOSIT PAID:</span>
-            <span>{formatCurrency(order.amountPaid)}</span>
-          </div>
+        {/* Split Payment Breakdown */}
+        {isSplit && order.amountPaid > 0 && (
+          <>
+            <div className="flex justify-between text-[10px] font-semibold">
+              <span>CASH PAID:</span>
+              <span>{formatCurrency(order.amountPaid)}</span>
+            </div>
+            <div className="flex justify-between text-[10px] font-bold">
+              <span>CREDIT BALANCE:</span>
+              <span>{formatCurrency(creditBalance)}</span>
+            </div>
+          </>
         )}
 
-        {remainingCredit > 0 && (
-          <div className="flex justify-between text-[10px] font-bold text-gray-900">
-            <span>NET CREDIT ADDED:</span>
-            <span>{formatCurrency(remainingCredit)}</span>
+        {/* Credit with Deposit Breakdown */}
+        {isCredit && order.amountPaid > 0 && (
+          <>
+            <div className="flex justify-between text-[10px] font-semibold">
+              <span>UPFRONT DEPOSIT:</span>
+              <span>{formatCurrency(order.amountPaid)}</span>
+            </div>
+            <div className="flex justify-between text-[10px] font-bold">
+              <span>NET CREDIT ADDED:</span>
+              <span>{formatCurrency(creditBalance)}</span>
+            </div>
+          </>
+        )}
+
+        {/* Full credit with no deposit */}
+        {isCredit && order.amountPaid === 0 && (
+          <div className="flex justify-between text-[10px] font-bold">
+            <span>FULL CREDIT:</span>
+            <span>{formatCurrency(order.totalAmount)}</span>
           </div>
         )}
 
         <div className="flex justify-between text-[10px]">
           <span>PAYMENT METHOD:</span>
-          <span className="font-bold uppercase">{order.paymentMethod}</span>
+          <span className="font-bold uppercase">
+            {isSplit ? "CASH + CREDIT" : order.paymentMethod}
+          </span>
         </div>
         <div className="flex justify-between text-[10px]">
           <span>PAYMENT STATUS:</span>

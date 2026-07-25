@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from "react";
 import { formatCurrency } from "@/lib/utils";
 import { ThermalReceipt } from "./ThermalReceipt";
-import { Search, Plus, Minus, Trash2, Printer, CreditCard, DollarSign, Smartphone, CheckCircle, AlertCircle, ShoppingBag } from "lucide-react";
+import { Search, Plus, Minus, Trash2, Printer, CreditCard, DollarSign, Smartphone, CheckCircle, AlertCircle, ShoppingBag, Scissors, RotateCcw } from "lucide-react";
+import { ReturnProcessor } from "./ReturnProcessor";
 
 interface Product {
   id: string;
@@ -42,9 +43,10 @@ export const CounterPOS: React.FC = () => {
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "MPESA" | "CREDIT">("CASH");
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "MPESA" | "CREDIT" | "SPLIT">("CASH");
   const [upfrontAmount, setUpfrontAmount] = useState<string>("");
   const [upfrontMethod, setUpfrontMethod] = useState<"CASH" | "MPESA">("CASH");
+  const [splitCashAmount, setSplitCashAmount] = useState<string>("");
   const [notes, setNotes] = useState("");
 
   // STK Push & Modal state
@@ -53,6 +55,7 @@ export const CounterPOS: React.FC = () => {
   const [completedOrder, setCompletedOrder] = useState<any | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showReturnModal, setShowReturnModal] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -72,7 +75,7 @@ export const CounterPOS: React.FC = () => {
       setCustomers(dataCust.customers || []);
     } catch (err) {
       console.error("Error loading POS data:", err);
-    } fontally: {
+    } finally {
       setLoading(false);
     }
   };
@@ -139,6 +142,9 @@ export const CounterPOS: React.FC = () => {
   const parsedUpfront = upfrontAmount ? Math.min(totalAmount, Math.max(0, parseFloat(upfrontAmount))) : 0;
   const netCreditBalance = paymentMethod === "CREDIT" ? Math.max(0, totalAmount - parsedUpfront) : 0;
 
+  const parsedSplitCash = splitCashAmount ? Math.min(totalAmount, Math.max(0, parseFloat(splitCashAmount))) : 0;
+  const splitCreditBalance = paymentMethod === "SPLIT" ? Math.max(0, totalAmount - parsedSplitCash) : 0;
+
   const handleCheckout = async () => {
     if (!cart.length) return;
     if (!customerName || !customerPhone) {
@@ -159,6 +165,7 @@ export const CounterPOS: React.FC = () => {
         paymentMethod,
         upfrontAmount: paymentMethod === "CREDIT" ? parsedUpfront : 0,
         upfrontMethod: paymentMethod === "CREDIT" ? upfrontMethod : null,
+        cashAmount: paymentMethod === "SPLIT" ? parsedSplitCash : 0,
         items: cart.map((item) => ({
           productId: item.product.id,
           quantity: item.quantity,
@@ -208,6 +215,7 @@ export const CounterPOS: React.FC = () => {
       setCompletedOrder(data.order);
       setCart([]);
       setUpfrontAmount("");
+      setSplitCashAmount("");
       fetchData();
     } catch (err: any) {
       setErrorMessage(err.message);
@@ -261,6 +269,13 @@ export const CounterPOS: React.FC = () => {
             <span className="text-xs font-bold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">
               {filteredProducts.length} Items
             </span>
+            <button
+              onClick={() => setShowReturnModal(true)}
+              className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-[11px] font-bold flex items-center space-x-1 transition-colors"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Process Return</span>
+            </button>
           </div>
 
           {loading ? (
@@ -494,6 +509,20 @@ export const CounterPOS: React.FC = () => {
                 <span>Credit</span>
               </button>
             </div>
+
+            {/* Split Payment Option */}
+            <button
+              type="button"
+              onClick={() => setPaymentMethod("SPLIT")}
+              className={`w-full py-2 text-xs font-bold rounded-2xl border transition-all flex items-center justify-center space-x-1.5 ${
+                paymentMethod === "SPLIT"
+                  ? "bg-purple-600 text-white border-purple-600 shadow-md shadow-purple-600/10"
+                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              <Scissors className="h-3.5 w-3.5" />
+              <span>Split — Cash + Credit</span>
+            </button>
           </div>
 
           {/* Upfront Deposit Input for Credit Payment Method */}
@@ -532,6 +561,37 @@ export const CounterPOS: React.FC = () => {
                   <div className="flex justify-between font-bold text-amber-950">
                     <span>Net Credit Added:</span>
                     <span className="font-mono">{formatCurrency(netCreditBalance)}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Split Payment Input */}
+          {paymentMethod === "SPLIT" && (
+            <div className="p-3 bg-purple-50/90 border border-purple-200/80 rounded-2xl space-y-2">
+              <div className="flex justify-between items-center text-xs font-bold text-purple-950">
+                <span>Cash + Credit Split</span>
+                <span className="text-[11px] text-purple-700">Enter cash amount paid</span>
+              </div>
+
+              <input
+                type="number"
+                placeholder="Cash amount paid (e.g. 6000)"
+                value={splitCashAmount}
+                onChange={(e) => setSplitCashAmount(e.target.value)}
+                className="w-full text-xs p-2.5 bg-white border border-purple-200 rounded-xl font-mono text-slate-900 focus:outline-none"
+              />
+
+              {parsedSplitCash > 0 && (
+                <div className="text-[11px] space-y-0.5 text-purple-900 pt-1 border-t border-purple-200/60">
+                  <div className="flex justify-between">
+                    <span>Cash Paid:</span>
+                    <span className="font-bold font-mono">{formatCurrency(parsedSplitCash)}</span>
+                  </div>
+                  <div className="flex justify-between font-bold text-purple-950">
+                    <span>Credit Balance:</span>
+                    <span className="font-mono">{formatCurrency(splitCreditBalance)}</span>
                   </div>
                 </div>
               )}
@@ -607,6 +667,13 @@ export const CounterPOS: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Return Processor Modal */}
+      <ReturnProcessor
+        isOpen={showReturnModal}
+        onClose={() => setShowReturnModal(false)}
+        onComplete={() => fetchData()}
+      />
     </div>
   );
 };

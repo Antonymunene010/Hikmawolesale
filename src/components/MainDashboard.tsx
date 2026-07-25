@@ -8,6 +8,7 @@ import { DeliveryQueue } from "./DeliveryQueue";
 import { CreditManagement } from "./CreditManagement";
 import { AdminProducts } from "./AdminProducts";
 import { AdminAnalytics } from "./AdminAnalytics";
+import { TransactionHistory } from "./TransactionHistory";
 
 interface MainDashboardProps {
   user: {
@@ -40,6 +41,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({ user }) => {
         {activeTab === "credit" && <CreditManagement />}
         {activeTab === "inventory" && <AdminProducts />}
         {activeTab === "analytics" && <AdminAnalytics />}
+        {activeTab === "transactions" && <TransactionHistory userId={user.id} userRole={user.role} />}
       </main>
 
       <footer className="bg-slate-900 text-slate-400 text-xs py-3 text-center border-t border-slate-800 no-print">

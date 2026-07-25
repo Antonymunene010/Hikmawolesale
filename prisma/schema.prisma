@@ -36,6 +36,7 @@ enum PaymentMethod {
   CASH
   MPESA
   CREDIT
+  SPLIT
 }
 
 enum OrderType {
@@ -46,6 +47,7 @@ enum OrderType {
 enum LedgerType {
   CHARGE
   PAYMENT
+  REFUND
 }
 
 enum DeliveryStatus {
@@ -66,9 +68,10 @@ model User {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
-  createdOrders     Order[]       @relation("CreatedBy")
-  assignedDeliveries Order[]      @relation("AssignedDelivery")
-  deliveryLogs      DeliveryLog[] @relation("DeliveryStaff")
+  createdOrders      Order[]       @relation("CreatedBy")
+  assignedDeliveries Order[]       @relation("AssignedDelivery")
+  deliveryLogs       DeliveryLog[] @relation("DeliveryStaff")
+  processedReturns   Return[]      @relation("ProcessedReturns")
 }
 
 model Customer {
@@ -103,6 +106,7 @@ model Product {
   updatedAt     DateTime    @updatedAt
 
   orderItems    OrderItem[]
+  returnItems   ReturnItem[]
 }
 
 model Order {
@@ -131,6 +135,7 @@ model Order {
   payments         Payment[]
   creditLedger     CreditLedger[]
   deliveryLogs     DeliveryLog[]
+  returns          Return[]
 }
 
 model OrderItem {
@@ -143,8 +148,9 @@ model OrderItem {
   unitPrice   Float
   totalPrice  Float
 
-  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id])
+  order       Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product     @relation(fields: [productId], references: [id])
+  returnItems ReturnItem[]
 }
 
 model Payment {
@@ -192,4 +198,33 @@ model DeliveryLog {
 
   order          Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
   deliveryPerson User  @relation("DeliveryStaff", fields: [deliveryPersonId], references: [id])
+}
+
+model Return {
+  id            String   @id @default(uuid())
+  orderId       String
+  processedById String
+  reason        String
+  totalRefund   Float
+  status        String   @default("COMPLETED") // COMPLETED, PENDING
+  createdAt     DateTime @default(now())
+
+  order       Order        @relation(fields: [orderId], references: [id])
+  processedBy User         @relation("ProcessedReturns", fields: [processedById], references: [id])
+  items       ReturnItem[]
+}
+
+model ReturnItem {
+  id           String @id @default(uuid())
+  returnId     String
+  orderItemId  String
+  productId    String
+  productName  String
+  quantity     Int
+  unitPrice    Float
+  refundAmount Float
+
+  return    Return    @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id])
+  product   Product   @relation(fields: [productId], references: [id])
 }
