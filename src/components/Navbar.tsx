@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useRouter } from "next/navigation";
-import { Store, ShoppingCart, Warehouse, Truck, Users, Package, BarChart3, LogOut, Receipt, ShieldCheck } from "lucide-react";
+import { Store, ShoppingCart, Warehouse, Truck, Users, Package, BarChart3, LogOut, Receipt, ShieldCheck, LayoutDashboard } from "lucide-react";
 
 interface NavbarProps {
   user: {
@@ -24,6 +24,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, activeTab, setActiveTab })
   };
 
   const navItems = [
+    { id: "overview", label: user.role === "ADMIN" ? "Command Center" : "Overview", icon: LayoutDashboard, roles: ["ADMIN"] },
     { id: "pos", label: "Counter POS", icon: ShoppingCart, roles: ["ADMIN", "COUNTER"] },
     { id: "store", label: "Store Queue", icon: Warehouse, roles: ["ADMIN", "STORE"] },
     { id: "delivery", label: "Deliveries", icon: Truck, roles: ["ADMIN", "DELIVERY"] },
@@ -31,7 +32,6 @@ export const Navbar: React.FC<NavbarProps> = ({ user, activeTab, setActiveTab })
     { id: "transactions", label: "Transactions", icon: Receipt, roles: ["ADMIN", "COUNTER"] },
     { id: "inventory", label: "Inventory", icon: Package, roles: ["ADMIN", "STORE"] },
     { id: "staff", label: "Staff Accounts", icon: ShieldCheck, roles: ["ADMIN"] },
-    { id: "analytics", label: "Overview", icon: BarChart3, roles: ["ADMIN"] },
   ];
 
   const allowedNav = navItems.filter((item) => item.roles.includes(user.role));

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { BarChart3, TrendingUp, DollarSign, Smartphone, CreditCard, AlertTriangle, Users, ShieldCheck, History, User } from "lucide-react";
+import { BarChart3, TrendingUp, DollarSign, Smartphone, CreditCard, AlertTriangle, Users, ShieldCheck, History, User, ShoppingCart, Package, ArrowRight, Sparkles, RefreshCw, Download, Receipt } from "lucide-react";
 
 interface Stats {
   totalRevenue: number;
@@ -27,6 +27,16 @@ interface StaffPerformance {
   lastOrderAt: string | null;
 }
 
+interface Product {
+  id: string;
+  name: string;
+  sku: string;
+  stockQuantity: number;
+  reorderLevel: number;
+  unit: string;
+  sellingPrice: number;
+}
+
 interface AuditEntry {
   id: string;
   userId: string;
@@ -37,9 +47,14 @@ interface AuditEntry {
   createdAt: string;
 }
 
-export const AdminAnalytics: React.FC = () => {
+interface AdminAnalyticsProps {
+  onNavigate?: (tab: string) => void;
+}
+
+export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) => {
   const [stats, setStats] = useState<Stats | null>(null);
   const [staffPerformance, setStaffPerformance] = useState<StaffPerformance[]>([]);
+  const [lowStockProducts, setLowStockProducts] = useState<Product[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -66,7 +81,7 @@ export const AdminAnalytics: React.FC = () => {
 
       const orders = dataOrders.orders || [];
       const customers = dataCust.customers || [];
-      const products = dataProd.products || [];
+      const products: Product[] = dataProd.products || [];
 
       const totalRev = orders.reduce((sum: number, o: any) => sum + (o.totalAmount || 0), 0);
       const cashRev = orders
@@ -79,7 +94,7 @@ export const AdminAnalytics: React.FC = () => {
         .filter((o: any) => o.paymentMethod === "CREDIT")
         .reduce((sum: number, o: any) => sum + (o.totalAmount || 0), 0);
 
-      const lowStock = products.filter((p: any) => p.stockQuantity <= p.reorderLevel).length;
+      const urgentLow = products.filter((p) => p.stockQuantity <= p.reorderLevel);
 
       setStats({
         totalRevenue: totalRev,
@@ -88,9 +103,10 @@ export const AdminAnalytics: React.FC = () => {
         creditRevenue: creditRev,
         totalOrdersCount: orders.length,
         totalCustomersCount: customers.length,
-        lowStockCount: lowStock,
+        lowStockCount: urgentLow.length,
       });
 
+      setLowStockProducts(urgentLow);
       setStaffPerformance(dataStaff.staffPerformance || []);
       setAuditLogs(dataAudit.logs || []);
     } catch (err) {
@@ -100,10 +116,25 @@ export const AdminAnalytics: React.FC = () => {
     }
   };
 
+  const handleQuickRestock = async (productId: string, delta: number) => {
+    try {
+      const res = await fetch(`/api/products/${productId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stockAdjustment: delta }),
+      });
+      if (res.ok) {
+        fetchAnalyticsData();
+      }
+    } catch (err) {
+      console.error("Restock error:", err);
+    }
+  };
+
   const statCards = stats
     ? [
-        { label: "Total Sales Revenue", value: formatCurrency(stats.totalRevenue), sub: `${stats.totalOrdersCount} Total Orders`, icon: TrendingUp, iconColor: "text-emerald-600", iconBg: "bg-emerald-50" },
-        { label: "Cash Payments", value: formatCurrency(stats.cashRevenue), sub: "Counter Cash", icon: DollarSign, iconColor: "text-emerald-600", iconBg: "bg-emerald-50" },
+        { label: "Total Revenue", value: formatCurrency(stats.totalRevenue), sub: `${stats.totalOrdersCount} Total Orders`, icon: TrendingUp, iconColor: "text-emerald-600", iconBg: "bg-emerald-50" },
+        { label: "Cash in Tills", value: formatCurrency(stats.cashRevenue), sub: "Counter Cash", icon: DollarSign, iconColor: "text-emerald-600", iconBg: "bg-emerald-50" },
         { label: "M-Pesa STK Revenue", value: formatCurrency(stats.mpesaRevenue), sub: "Daraja Settlements", icon: Smartphone, iconColor: "text-purple-600", iconBg: "bg-purple-50", valueColor: "text-purple-700" },
         { label: "Credit Sales", value: formatCurrency(stats.creditRevenue), sub: "Customer Credit", icon: CreditCard, iconColor: "text-amber-600", iconBg: "bg-amber-50", valueColor: "text-amber-600" },
       ]
@@ -117,26 +148,89 @@ export const AdminAnalytics: React.FC = () => {
       ]
     : [];
 
+  // Get current hour for owner greeting
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
   return (
     <div className="max-w-7xl mx-auto p-4 space-y-6">
-      {/* Header Banner */}
-      <div className="card p-5 flex justify-between items-center animate-fadeIn">
-        <div className="flex items-center space-x-3.5">
-          <div className="gradient-primary text-white p-3 rounded-xl shadow-sm">
-            <BarChart3 className="h-6 w-6" />
+      {/* Owner Welcome & Quick Action Bar */}
+      <div className="card p-6 gradient-primary text-white shadow-xl glow-primary space-y-5 animate-fadeIn">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center space-x-2 text-xs font-bold text-emerald-100 uppercase tracking-widest">
+              <Sparkles className="h-4 w-4" />
+              <span>Executive Command Center</span>
+              <span>·</span>
+              <span>Lamu Town</span>
+            </div>
+            <h1 className="text-2xl font-black tracking-tight">{greeting}, Ahmed</h1>
+            <p className="text-xs text-emerald-100 font-medium">Real-Time Wholesale Sales, Till Balances & Business Operations</p>
           </div>
-          <div>
-            <h2 className="text-base font-bold text-zinc-900">Executive & Audit Dashboard</h2>
-            <p className="text-xs text-zinc-400 font-medium">Sales Channels, Staff Till Accountability & Audit Trail</p>
+
+          <button
+            onClick={fetchAnalyticsData}
+            className="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 backdrop-blur-md transition-all"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Refresh Live Data</span>
+          </button>
+        </div>
+
+        {/* Quick Actions Shortcuts */}
+        <div className="pt-2 border-t border-white/15">
+          <div className="text-[11px] font-bold text-emerald-100 uppercase tracking-wider mb-2.5">
+            Quick Actions Shortcuts
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <button
+              onClick={() => onNavigate?.("pos")}
+              className="p-3 bg-white/10 hover:bg-white/20 rounded-xl font-semibold text-xs text-left transition-all flex items-center space-x-2.5 backdrop-blur-md"
+            >
+              <ShoppingCart className="h-4 w-4 text-emerald-200" />
+              <span>Launch POS</span>
+            </button>
+
+            <button
+              onClick={() => onNavigate?.("credit")}
+              className="p-3 bg-white/10 hover:bg-white/20 rounded-xl font-semibold text-xs text-left transition-all flex items-center space-x-2.5 backdrop-blur-md"
+            >
+              <CreditCard className="h-4 w-4 text-emerald-200" />
+              <span>Credit Accounts</span>
+            </button>
+
+            <button
+              onClick={() => onNavigate?.("inventory")}
+              className="p-3 bg-white/10 hover:bg-white/20 rounded-xl font-semibold text-xs text-left transition-all flex items-center space-x-2.5 backdrop-blur-md"
+            >
+              <Package className="h-4 w-4 text-emerald-200" />
+              <span>Inventory Stock</span>
+            </button>
+
+            <button
+              onClick={() => onNavigate?.("staff")}
+              className="p-3 bg-white/10 hover:bg-white/20 rounded-xl font-semibold text-xs text-left transition-all flex items-center space-x-2.5 backdrop-blur-md"
+            >
+              <Users className="h-4 w-4 text-emerald-200" />
+              <span>Staff Accounts</span>
+            </button>
+
+            <button
+              onClick={() => onNavigate?.("transactions")}
+              className="p-3 bg-white/10 hover:bg-white/20 rounded-xl font-semibold text-xs text-left transition-all flex items-center space-x-2.5 backdrop-blur-md"
+            >
+              <Receipt className="h-4 w-4 text-emerald-200" />
+              <span>Transactions</span>
+            </button>
           </div>
         </div>
       </div>
 
       {loading || !stats ? (
-        <div className="py-12 text-center text-zinc-400 font-medium text-sm">Loading executive & audit dashboard...</div>
+        <div className="py-12 text-center text-zinc-400 font-medium text-sm">Loading command center dashboard...</div>
       ) : (
         <div className="space-y-6">
-          {/* Key Stat Cards */}
+          {/* Key Hero Stat Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {statCards.map((card, idx) => {
               const Icon = card.icon;
@@ -157,8 +251,57 @@ export const AdminAnalytics: React.FC = () => {
             })}
           </div>
 
-          {/* Staff Counter Till Performance & Audit Section */}
-          <div className="card p-6 space-y-4 animate-fadeIn delay-4">
+          {/* Urgent Low Stock Alert Banner */}
+          {lowStockProducts.length > 0 && (
+            <div className="card p-5 bg-red-50/60 space-y-3 animate-fadeIn">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2 text-red-700">
+                  <AlertTriangle className="h-5 w-5" />
+                  <span className="font-bold text-sm">Urgent Low Stock Warnings ({lowStockProducts.length} Items)</span>
+                </div>
+                <button
+                  onClick={() => onNavigate?.("inventory")}
+                  className="text-xs font-semibold text-red-700 hover:text-red-900 flex items-center space-x-1"
+                >
+                  <span>Open Stock Control</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                {lowStockProducts.slice(0, 6).map((prod) => (
+                  <div key={prod.id} className="p-3 bg-white rounded-xl shadow-sm space-y-2 flex justify-between items-center">
+                    <div>
+                      <div className="font-semibold text-xs text-zinc-900">{prod.name}</div>
+                      <div className="text-[11px] text-red-600 font-bold font-mono">
+                        {prod.stockQuantity} {prod.unit} left (Reorder at {prod.reorderLevel})
+                      </div>
+                    </div>
+
+                    <div className="flex space-x-1">
+                      <button
+                        onClick={() => handleQuickRestock(prod.id, 10)}
+                        className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded-lg transition-colors"
+                        title="Add 10 units"
+                      >
+                        +10
+                      </button>
+                      <button
+                        onClick={() => handleQuickRestock(prod.id, 50)}
+                        className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded-lg transition-colors"
+                        title="Add 50 units"
+                      >
+                        +50
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Staff Counter Till Performance Table */}
+          <div className="card p-6 space-y-4 animate-fadeIn delay-3">
             <div className="flex justify-between items-center pb-3 border-b border-zinc-100">
               <div className="flex items-center space-x-2">
                 <ShieldCheck className="h-5 w-5 text-emerald-600" />
@@ -220,7 +363,7 @@ export const AdminAnalytics: React.FC = () => {
 
           {/* Revenue Breakdown & System Audit Logs */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="card p-6 space-y-5 animate-fadeIn delay-5">
+            <div className="card p-6 space-y-5 animate-fadeIn delay-4">
               <h3 className="font-bold text-sm text-zinc-900 pb-3 border-b border-zinc-100">
                 Revenue by Payment Method
               </h3>
@@ -244,7 +387,7 @@ export const AdminAnalytics: React.FC = () => {
             </div>
 
             {/* Real-Time System Audit Log Stream */}
-            <div className="card p-6 space-y-4 animate-fadeIn delay-5">
+            <div className="card p-6 space-y-4 animate-fadeIn delay-4">
               <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
                 <div className="flex items-center space-x-2">
                   <History className="h-4 w-4 text-purple-600" />

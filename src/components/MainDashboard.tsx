@@ -22,8 +22,11 @@ interface MainDashboardProps {
 }
 
 export const MainDashboard: React.FC<MainDashboardProps> = ({ user }) => {
+  // ADMIN lands directly on Executive Command Center ("overview")
   const defaultTab =
-    user.role === "STORE"
+    user.role === "ADMIN"
+      ? "overview"
+      : user.role === "STORE"
       ? "store"
       : user.role === "DELIVERY"
       ? "delivery"
@@ -42,7 +45,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({ user }) => {
         {activeTab === "credit" && <CreditManagement />}
         {activeTab === "inventory" && <AdminProducts />}
         {activeTab === "staff" && <StaffManagement />}
-        {activeTab === "analytics" && <AdminAnalytics />}
+        {activeTab === "overview" && <AdminAnalytics onNavigate={(tab) => setActiveTab(tab)} />}
         {activeTab === "transactions" && <TransactionHistory userId={user.id} userRole={user.role} />}
       </main>
 
