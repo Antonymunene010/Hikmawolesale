@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Store, ArrowRight, Eye, EyeOff, Shield, ShoppingCart, Warehouse, Truck } from "lucide-react";
+import { Store, ArrowRight, Eye, EyeOff } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -35,18 +35,6 @@ export default function LoginPage() {
       setLoading(false);
     }
   };
-
-  const fillQuickLogin = (quickEmail: string) => {
-    setEmail(quickEmail);
-    setPassword("password123");
-  };
-
-  const quickLogins = [
-    { email: "admin@hikma.com", name: "Ahmed", role: "Owner", icon: Shield, color: "text-emerald-600 bg-emerald-50" },
-    { email: "counter@hikma.com", name: "Fatuma", role: "Counter", icon: ShoppingCart, color: "text-blue-600 bg-blue-50" },
-    { email: "store@hikma.com", name: "Hassan", role: "Store", icon: Warehouse, color: "text-amber-600 bg-amber-50" },
-    { email: "delivery@hikma.com", name: "Omar", role: "Delivery", icon: Truck, color: "text-purple-600 bg-purple-50" },
-  ];
 
   return (
     <div className="min-h-screen bg-white flex flex-col justify-center items-center p-4 sm:p-6 relative overflow-hidden">
@@ -124,34 +112,6 @@ export default function LoginPage() {
             {!loading && <ArrowRight className="h-4 w-4" />}
           </button>
         </form>
-
-        {/* Quick Demo Sign In */}
-        <div className="pt-5 space-y-3 border-t border-zinc-100">
-          <div className="text-xs font-semibold text-zinc-400 text-center uppercase tracking-widest">
-            Quick Staff Sign-In
-          </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            {quickLogins.map((q) => {
-              const Icon = q.icon;
-              return (
-                <button
-                  key={q.email}
-                  onClick={() => fillQuickLogin(q.email)}
-                  className="p-3 bg-white hover:bg-zinc-50 rounded-xl font-medium text-sm text-left transition-all flex items-center space-x-3 card-hover"
-                  style={{ boxShadow: "0 1px 4px rgba(0,0,0,0.05)" }}
-                >
-                  <div className={`p-2 rounded-lg ${q.color}`}>
-                    <Icon className="h-3.5 w-3.5" />
-                  </div>
-                  <div>
-                    <div className="font-semibold text-zinc-800 text-xs">{q.name}</div>
-                    <div className="text-[11px] text-zinc-400">{q.role}</div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("Seeding Hikma Wholesalers PostgreSQL database...");
+  console.log("Seeding Hikma Wholesalers PostgreSQL database with realistic multi-transaction data...");
 
   const hashedPassword = await bcrypt.hash("password123", 10);
 
@@ -26,7 +26,7 @@ async function main() {
     where: { email: "counter@hikma.com" },
     update: { passwordHash: hashedPassword, isActive: true },
     create: {
-      name: "Fatuma (Counter Staff)",
+      name: "Fatuma (Morning Counter)",
       email: "counter@hikma.com",
       phone: "0712345678",
       passwordHash: hashedPassword,
@@ -87,22 +87,22 @@ async function main() {
     },
   });
 
-  console.log("Staff users seeded successfully.");
+  console.log("Staff accounts verified.");
 
   // 2. Create Product Catalog
   const productsData = [
-    { name: "Kabras Sugar 50kg Bag", sku: "SUG-50KG", category: "Sugar", unit: "bag", buyingPrice: 6200, sellingPrice: 6700, stockQuantity: 120, reorderLevel: 25 },
-    { name: "Fresh Fri Cooking Oil 20L", sku: "OIL-20L", category: "Edible Oils", unit: "jerrican", buyingPrice: 4100, sellingPrice: 4450, stockQuantity: 80, reorderLevel: 15 },
-    { name: "Pearl Basmati Rice 25kg", sku: "RIC-25KG", category: "Rice", unit: "bag", buyingPrice: 3400, sellingPrice: 3750, stockQuantity: 150, reorderLevel: 30 },
-    { name: "Raha Premium Wheat Flour 12x2kg", sku: "FLR-WHT-12", category: "Flour", unit: "carton", buyingPrice: 1950, sellingPrice: 2180, stockQuantity: 90, reorderLevel: 20 },
-    { name: "Soko Maize Meal 12x2kg", sku: "FLR-MZ-12", category: "Flour", unit: "carton", buyingPrice: 1700, sellingPrice: 1900, stockQuantity: 110, reorderLevel: 20 },
-    { name: "Ketepa Tea Leaves 10kg Box", sku: "TEA-10KG", category: "Beverages", unit: "box", buyingPrice: 4200, sellingPrice: 4600, stockQuantity: 40, reorderLevel: 10 },
-    { name: "Kensalt Iodized Salt 40x500g", sku: "SLT-40X500", category: "Spices & Salt", unit: "bundle", buyingPrice: 850, sellingPrice: 980, stockQuantity: 200, reorderLevel: 40 },
-    { name: "Geisha Soap 72x225g", sku: "SOP-GSH-72", category: "Personal Care", unit: "box", buyingPrice: 4800, sellingPrice: 5250, stockQuantity: 8, reorderLevel: 15 }, // Urgent low stock
-    { name: "Brookside Long Life Milk 12x1L", sku: "MLK-12X1L", category: "Dairy", unit: "carton", buyingPrice: 1650, sellingPrice: 1850, stockQuantity: 6, reorderLevel: 12 }, // Urgent low stock
-    { name: "Minute Maid Mango Juice 12x1L", sku: "JUC-12X1L", category: "Beverages", unit: "carton", buyingPrice: 1800, sellingPrice: 2050, stockQuantity: 65, reorderLevel: 15 },
-    { name: "Yellow Beans 50kg Bag", sku: "BNS-50KG", category: "Pulses & Grains", unit: "bag", buyingPrice: 7500, sellingPrice: 8200, stockQuantity: 45, reorderLevel: 10 },
-    { name: "Blue Band Butter 24x500g", sku: "BTR-24X500", category: "Dairy", unit: "carton", buyingPrice: 3600, sellingPrice: 4050, stockQuantity: 30, reorderLevel: 8 },
+    { name: "Kabras Sugar 50kg Bag", sku: "SUG-50KG", category: "Sugar", unit: "bag", buyingPrice: 6200, sellingPrice: 6700, stockQuantity: 140, reorderLevel: 25 },
+    { name: "Fresh Fri Cooking Oil 20L", sku: "OIL-20L", category: "Edible Oils", unit: "jerrican", buyingPrice: 4100, sellingPrice: 4450, stockQuantity: 85, reorderLevel: 15 },
+    { name: "Pearl Basmati Rice 25kg", sku: "RIC-25KG", category: "Rice", unit: "bag", buyingPrice: 3400, sellingPrice: 3750, stockQuantity: 160, reorderLevel: 30 },
+    { name: "Raha Premium Wheat Flour 12x2kg", sku: "FLR-WHT-12", category: "Flour", unit: "carton", buyingPrice: 1950, sellingPrice: 2180, stockQuantity: 95, reorderLevel: 20 },
+    { name: "Soko Maize Meal 12x2kg", sku: "FLR-MZ-12", category: "Flour", unit: "carton", buyingPrice: 1700, sellingPrice: 1900, stockQuantity: 115, reorderLevel: 20 },
+    { name: "Ketepa Tea Leaves 10kg Box", sku: "TEA-10KG", category: "Beverages", unit: "box", buyingPrice: 4200, sellingPrice: 4600, stockQuantity: 42, reorderLevel: 10 },
+    { name: "Kensalt Iodized Salt 40x500g", sku: "SLT-40X500", category: "Spices & Salt", unit: "bundle", buyingPrice: 850, sellingPrice: 980, stockQuantity: 210, reorderLevel: 40 },
+    { name: "Geisha Soap 72x225g", sku: "SOP-GSH-72", category: "Personal Care", unit: "box", buyingPrice: 4800, sellingPrice: 5250, stockQuantity: 8, reorderLevel: 15 },
+    { name: "Brookside Long Life Milk 12x1L", sku: "MLK-12X1L", category: "Dairy", unit: "carton", buyingPrice: 1650, sellingPrice: 1850, stockQuantity: 6, reorderLevel: 12 },
+    { name: "Minute Maid Mango Juice 12x1L", sku: "JUC-12X1L", category: "Beverages", unit: "carton", buyingPrice: 1800, sellingPrice: 2050, stockQuantity: 68, reorderLevel: 15 },
+    { name: "Yellow Beans 50kg Bag", sku: "BNS-50KG", category: "Pulses & Grains", unit: "bag", buyingPrice: 7500, sellingPrice: 8200, stockQuantity: 48, reorderLevel: 10 },
+    { name: "Blue Band Butter 24x500g", sku: "BTR-24X500", category: "Dairy", unit: "carton", buyingPrice: 3600, sellingPrice: 4050, stockQuantity: 32, reorderLevel: 8 },
   ];
 
   const dbProducts: any[] = [];
@@ -148,14 +148,12 @@ async function main() {
     });
     dbCustomers.push(c);
   }
-  console.log(`Seeded ${dbCustomers.length} customer accounts.`);
 
-  // 4. Create Sample Orders & Transactions
-  const now = new Date();
-  const sampleOrdersData = [
+  // 4. Create Varied Wholesale Orders & Transactions
+  const ordersList = [
     {
       orderNumber: "HW-20260725-1001",
-      customerId: dbCustomers[0].id, // Ali Retail
+      customerId: dbCustomers[0].id,
       customerName: dbCustomers[0].name,
       customerPhone: dbCustomers[0].phone,
       createdById: counter1.id,
@@ -164,9 +162,9 @@ async function main() {
       paymentStatus: PaymentStatus.PARTIAL,
       paymentMethod: PaymentMethod.SPLIT,
       orderType: OrderType.WALK_IN,
-      totalAmount: 42500,
+      totalAmount: 42220,
       amountPaid: 10000,
-      notes: "Cash + Credit split order. Delivered to Lamu Town.",
+      notes: "Cash + Credit split order. Delivered to Lamu Town Main St.",
       items: [
         { productId: dbProducts[0].id, productName: dbProducts[0].name, unit: dbProducts[0].unit, quantity: 5, unitPrice: dbProducts[0].sellingPrice, totalPrice: 33500 },
         { productId: dbProducts[3].id, productName: dbProducts[3].name, unit: dbProducts[3].unit, quantity: 4, unitPrice: dbProducts[3].sellingPrice, totalPrice: 8720 },
@@ -174,7 +172,7 @@ async function main() {
     },
     {
       orderNumber: "HW-20260725-1002",
-      customerId: dbCustomers[2].id, // Manda Island Hotel
+      customerId: dbCustomers[2].id,
       customerName: dbCustomers[2].name,
       customerPhone: dbCustomers[2].phone,
       createdById: counter1.id,
@@ -192,7 +190,7 @@ async function main() {
     },
     {
       orderNumber: "HW-20260725-1003",
-      customerId: dbCustomers[1].id, // Mwanaisha Shop
+      customerId: dbCustomers[1].id,
       customerName: dbCustomers[1].name,
       customerPhone: dbCustomers[1].phone,
       createdById: counter2.id,
@@ -201,7 +199,7 @@ async function main() {
       paymentStatus: PaymentStatus.CREDIT,
       paymentMethod: PaymentMethod.CREDIT,
       orderType: OrderType.WALK_IN,
-      totalAmount: 12000,
+      totalAmount: 12230,
       amountPaid: 0,
       notes: "Charged to approved credit ledger.",
       items: [
@@ -212,7 +210,7 @@ async function main() {
     {
       orderNumber: "HW-20260725-1004",
       customerId: null,
-      customerName: "Omar Shariff (Walk-in Buyer)",
+      customerName: "Shariff (Walk-in Buyer)",
       customerPhone: "0712998877",
       createdById: counter2.id,
       assignedDeliveryId: null,
@@ -220,8 +218,8 @@ async function main() {
       paymentStatus: PaymentStatus.PAID,
       paymentMethod: PaymentMethod.CASH,
       orderType: OrderType.WALK_IN,
-      totalAmount: 18050,
-      amountPaid: 18050,
+      totalAmount: 18000,
+      amountPaid: 18000,
       notes: "Full cash payment at counter.",
       items: [
         { productId: dbProducts[0].id, productName: dbProducts[0].name, unit: dbProducts[0].unit, quantity: 2, unitPrice: dbProducts[0].sellingPrice, totalPrice: 13400 },
@@ -230,7 +228,7 @@ async function main() {
     },
     {
       orderNumber: "HW-20260725-1005",
-      customerId: dbCustomers[5].id, // Amu Supermarket
+      customerId: dbCustomers[5].id,
       customerName: dbCustomers[5].name,
       customerPhone: dbCustomers[5].phone,
       createdById: admin.id,
@@ -239,17 +237,37 @@ async function main() {
       paymentStatus: PaymentStatus.PARTIAL,
       paymentMethod: PaymentMethod.CREDIT,
       orderType: OrderType.PHONE,
-      totalAmount: 75000,
+      totalAmount: 75200,
       amountPaid: 25000,
-      notes: "Bulk order. KES 25,000 cash deposit received, KES 50,000 on credit.",
+      notes: "Bulk order. KES 25,000 cash deposit received, KES 50,200 on credit.",
       items: [
         { productId: dbProducts[0].id, productName: dbProducts[0].name, unit: dbProducts[0].unit, quantity: 10, unitPrice: dbProducts[0].sellingPrice, totalPrice: 67000 },
         { productId: dbProducts[10].id, productName: dbProducts[10].name, unit: dbProducts[10].unit, quantity: 1, unitPrice: dbProducts[10].sellingPrice, totalPrice: 8200 },
       ],
     },
+    {
+      orderNumber: "HW-20260725-1006",
+      customerId: dbCustomers[3].id,
+      customerName: dbCustomers[3].name,
+      customerPhone: dbCustomers[3].phone,
+      createdById: counter1.id,
+      assignedDeliveryId: delivery2.id,
+      status: OrderStatus.DELIVERED,
+      paymentStatus: PaymentStatus.PAID,
+      paymentMethod: PaymentMethod.MPESA,
+      orderType: OrderType.PHONE,
+      totalAmount: 31000,
+      amountPaid: 31000,
+      notes: "Mpeketoni shipment via M-Pesa STK.",
+      items: [
+        { productId: dbProducts[1].id, productName: dbProducts[1].name, unit: dbProducts[1].unit, quantity: 4, unitPrice: dbProducts[1].sellingPrice, totalPrice: 17800 },
+        { productId: dbProducts[2].id, productName: dbProducts[2].name, unit: dbProducts[2].unit, quantity: 3, unitPrice: dbProducts[2].sellingPrice, totalPrice: 11250 },
+        { productId: dbProducts[9].id, productName: dbProducts[9].name, unit: dbProducts[9].unit, quantity: 1, unitPrice: dbProducts[9].sellingPrice, totalPrice: 2050 },
+      ],
+    },
   ];
 
-  for (const oData of sampleOrdersData) {
+  for (const oData of ordersList) {
     const { items, ...orderInfo } = oData;
 
     const existingOrder = await prisma.order.findUnique({ where: { orderNumber: orderInfo.orderNumber } });
@@ -296,14 +314,12 @@ async function main() {
     }
   }
 
-  console.log("Sample orders and delivery logs seeded.");
-
-  // 5. System Audit Logs
+  // 5. Audit Logs
   const auditLogsData = [
     { userId: admin.id, userName: admin.name, userRole: admin.role, action: "CUSTOMER_REGISTERED", details: "Registered customer 'Amu Supermarket' (0766443322) with initial credit limit KES 300,000" },
     { userId: admin.id, userName: admin.name, userRole: admin.role, action: "CREDIT_LIMIT_UPDATED", details: "Updated credit limit for 'Ali Retail Store' from KES 100,000 to KES 150,000" },
     { userId: counter1.id, userName: counter1.name, userRole: counter1.role, action: "CUSTOMER_REGISTERED", details: "Registered customer 'Mpeketoni Wholesale Kiosk' (0777778888) with initial credit limit KES 0" },
-    { userId: counter1.id, userName: counter1.name, userRole: counter1.role, action: "STOCK_ADJUSTED", details: "Adjusted stock for 'Kabras Sugar 50kg Bag' (+50 units). New stock: 120" },
+    { userId: counter1.id, userName: counter1.name, userRole: counter1.role, action: "STOCK_ADJUSTED", details: "Adjusted stock for 'Kabras Sugar 50kg Bag' (+50 units). New stock: 140" },
     { userId: counter2.id, userName: counter2.name, userRole: counter2.role, action: "RETURN_PROCESSED", details: "Processed return on Order #HW-20260725-009 for KES 4,600 refund. Reason: 'Damaged packaging'" },
   ];
 
@@ -311,8 +327,7 @@ async function main() {
     await prisma.auditLog.create({ data: log });
   }
 
-  console.log("Audit logs seeded successfully.");
-  console.log("🎉 PostgreSQL database seeding complete!");
+  console.log("🎉 PostgreSQL database successfully seeded with live wholesale data!");
 }
 
 main()
