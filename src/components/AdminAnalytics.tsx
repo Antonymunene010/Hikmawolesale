@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { BarChart3, TrendingUp, DollarSign, Smartphone, CreditCard, AlertTriangle, Users, ShieldCheck, History, User, ShoppingCart, Package, ArrowRight, Sparkles, RefreshCw, Receipt } from "lucide-react";
+import { TrendingUp, DollarSign, Smartphone, CreditCard, AlertTriangle, History, User, ShoppingCart, Package, ArrowRight, RefreshCw, Receipt, Clock, CheckCircle, Store } from "lucide-react";
 
 interface Stats {
   totalRevenue: number;
@@ -14,19 +14,6 @@ interface Stats {
   lowStockCount: number;
 }
 
-interface StaffPerformance {
-  staffId: string;
-  staffName: string;
-  staffEmail: string;
-  staffRole: string;
-  ordersCount: number;
-  totalSales: number;
-  totalCashCollected: number;
-  totalMpesaCollected: number;
-  totalCreditIssued: number;
-  lastOrderAt: string | null;
-}
-
 interface Product {
   id: string;
   name: string;
@@ -35,6 +22,19 @@ interface Product {
   reorderLevel: number;
   unit: string;
   sellingPrice: number;
+}
+
+interface RecentOrder {
+  id: string;
+  orderNumber: string;
+  customerName: string;
+  customerPhone: string;
+  status: string;
+  paymentMethod: string;
+  paymentStatus: string;
+  totalAmount: number;
+  createdAt: string;
+  createdBy?: { name: string } | null;
 }
 
 interface AuditEntry {
@@ -53,8 +53,8 @@ interface AdminAnalyticsProps {
 
 export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) => {
   const [stats, setStats] = useState<Stats | null>(null);
-  const [staffPerformance, setStaffPerformance] = useState<StaffPerformance[]>([]);
   const [lowStockProducts, setLowStockProducts] = useState<Product[]>([]);
+  const [recentOrders, setRecentOrders] = useState<RecentOrder[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -68,21 +68,19 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
   const fetchAnalyticsData = async () => {
     setLoading(true);
     try {
-      const [resOrders, resCust, resProd, resStaff, resAudit] = await Promise.all([
+      const [resOrders, resCust, resProd, resAudit] = await Promise.all([
         fetch("/api/orders"),
         fetch("/api/customers"),
         fetch("/api/products"),
-        fetch("/api/analytics/staff-performance"),
         fetch("/api/audit-logs?limit=50"),
       ]);
 
       const dataOrders = await resOrders.json();
       const dataCust = await resCust.json();
       const dataProd = await resProd.json();
-      const dataStaff = await resStaff.json();
       const dataAudit = await resAudit.json();
 
-      const orders = dataOrders.orders || [];
+      const orders: RecentOrder[] = dataOrders.orders || [];
       const customers = dataCust.customers || [];
       const products: Product[] = dataProd.products || [];
 
@@ -110,7 +108,7 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
       });
 
       setLowStockProducts(urgentLow);
-      setStaffPerformance(dataStaff.staffPerformance || []);
+      setRecentOrders(orders.slice(0, 10));
       setAuditLogs(dataAudit.logs || []);
     } catch (err) {
       console.error("Fetch analytics error:", err);
@@ -156,20 +154,24 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
+  const statusColor = (status: string) => {
+    switch (status) {
+      case "DELIVERED": return "bg-emerald-50 text-emerald-700";
+      case "PENDING": return "bg-red-50 text-red-600";
+      case "PROCESSING": return "bg-amber-50 text-amber-700";
+      case "PACKED": return "bg-blue-50 text-blue-700";
+      default: return "bg-zinc-100 text-zinc-600";
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto p-4 space-y-6">
-      {/* Clean White/Gray Header Card */}
-      <div className="card p-6 space-y-5 animate-fadeIn border-l-4 border-emerald-600">
+      {/* Header Card (Clean, borderless, no green left accent or top badge per Screenshot 3) */}
+      <div className="card p-6 space-y-5 animate-fadeIn">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="space-y-1">
-            <div className="flex items-center space-x-2 text-xs font-bold text-emerald-700 uppercase tracking-wider">
-              <Sparkles className="h-4 w-4" />
-              <span>Executive Command Center</span>
-              <span>·</span>
-              <span className="text-zinc-400 font-normal">Lamu Town</span>
-            </div>
             <h1 className="text-xl sm:text-2xl font-black text-zinc-900 tracking-tight">{greeting}, Ahmed</h1>
-            <p className="text-xs text-zinc-500 font-medium">Real-Time Wholesale Sales, Till Balances & Business Operations</p>
+            <p className="text-xs text-zinc-400 font-medium">Real-Time Wholesale Sales, Till Balances & Business Operations · Lamu Town</p>
           </div>
 
           <button
@@ -189,7 +191,7 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             <button
               onClick={() => onNavigate?.("pos")}
-              className="p-2.5 bg-zinc-50 hover:bg-emerald-50 text-zinc-800 hover:text-emerald-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100"
+              className="p-2.5 bg-zinc-50 hover:bg-emerald-50 text-zinc-800 hover:text-emerald-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100/80"
             >
               <ShoppingCart className="h-4 w-4 text-emerald-600" />
               <span>Launch POS</span>
@@ -197,7 +199,7 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
 
             <button
               onClick={() => onNavigate?.("credit")}
-              className="p-2.5 bg-zinc-50 hover:bg-blue-50 text-zinc-800 hover:text-blue-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100"
+              className="p-2.5 bg-zinc-50 hover:bg-blue-50 text-zinc-800 hover:text-blue-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100/80"
             >
               <CreditCard className="h-4 w-4 text-blue-600" />
               <span>Credit Accounts</span>
@@ -205,33 +207,33 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
 
             <button
               onClick={() => onNavigate?.("inventory")}
-              className="p-2.5 bg-zinc-50 hover:bg-amber-50 text-zinc-800 hover:text-amber-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100"
+              className="p-2.5 bg-zinc-50 hover:bg-amber-50 text-zinc-800 hover:text-amber-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100/80"
             >
               <Package className="h-4 w-4 text-amber-600" />
               <span>Inventory Stock</span>
             </button>
 
             <button
-              onClick={() => onNavigate?.("staff")}
-              className="p-2.5 bg-zinc-50 hover:bg-purple-50 text-zinc-800 hover:text-purple-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100"
+              onClick={() => onNavigate?.("transactions")}
+              className="p-2.5 bg-zinc-50 hover:bg-purple-50 text-zinc-800 hover:text-purple-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100/80"
             >
-              <Users className="h-4 w-4 text-purple-600" />
-              <span>Staff Accounts</span>
+              <Receipt className="h-4 w-4 text-purple-600" />
+              <span>Transactions</span>
             </button>
 
             <button
-              onClick={() => onNavigate?.("transactions")}
-              className="p-2.5 bg-zinc-50 hover:bg-zinc-100 text-zinc-800 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100"
+              onClick={() => onNavigate?.("store")}
+              className="p-2.5 bg-zinc-50 hover:bg-zinc-100 text-zinc-800 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100/80"
             >
-              <Receipt className="h-4 w-4 text-zinc-600" />
-              <span>Transactions</span>
+              <Store className="h-4 w-4 text-zinc-600" />
+              <span>Store Queue</span>
             </button>
           </div>
         </div>
       </div>
 
       {loading || !stats ? (
-        <div className="py-12 text-center text-zinc-400 font-medium text-sm">Loading command center dashboard...</div>
+        <div className="py-12 text-center text-zinc-400 font-medium text-sm">Loading dashboard...</div>
       ) : (
         <div className="space-y-6">
           {/* Key Hero Stat Cards */}
@@ -304,122 +306,142 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
             </div>
           )}
 
-          {/* Staff Counter Till Performance Table */}
+          {/* Shift Sales & Till Cash Handover Reconciliation Widget */}
           <div className="card p-6 space-y-4 animate-fadeIn delay-3">
             <div className="flex justify-between items-center pb-3 border-b border-zinc-100">
               <div className="flex items-center space-x-2">
-                <ShieldCheck className="h-5 w-5 text-emerald-600" />
-                <h3 className="font-bold text-sm text-zinc-900">Staff Counter Till Performance & Sales Breakdown</h3>
+                <Clock className="h-5 w-5 text-emerald-600" />
+                <h3 className="font-bold text-sm text-zinc-900">Shift Till Sales & Cash Handover Summary</h3>
               </div>
-              <span className="text-xs font-semibold bg-zinc-100 text-zinc-600 px-3 py-1 rounded-full">
-                {staffPerformance.length} Staff Members
+              <span className="text-xs font-semibold bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full">
+                Active Till Session
               </span>
             </div>
 
-            <div className="overflow-x-auto rounded-xl" style={{ boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
-              <table className="w-full text-left text-xs table-clean">
-                <thead className="bg-zinc-50 text-zinc-500 font-semibold uppercase text-[10px] whitespace-nowrap">
-                  <tr>
-                    <th className="p-3.5">Staff Member</th>
-                    <th className="p-3.5">Role</th>
-                    <th className="p-3.5 text-center">Orders Handled</th>
-                    <th className="p-3.5 text-right">Cash in Till</th>
-                    <th className="p-3.5 text-right">M-Pesa STK</th>
-                    <th className="p-3.5 text-right">Credit Issued</th>
-                    <th className="p-3.5 text-right font-bold">Total Sales</th>
-                    <th className="p-3.5 text-right">Last Active</th>
-                  </tr>
-                </thead>
-                <tbody className="font-medium">
-                  {staffPerformance.map((st) => (
-                    <tr key={st.staffId}>
-                      <td className="p-3.5 font-bold text-zinc-900">
-                        {st.staffName}
-                        <div className="text-[11px] text-zinc-400 font-normal">{st.staffEmail}</div>
-                      </td>
-                      <td className="p-3.5">
-                        <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 uppercase">
-                          {st.staffRole}
-                        </span>
-                      </td>
-                      <td className="p-3.5 text-center font-mono font-bold">{st.ordersCount}</td>
-                      <td className="p-3.5 text-right font-mono text-emerald-600 font-bold">
-                        {formatCurrency(st.totalCashCollected)}
-                      </td>
-                      <td className="p-3.5 text-right font-mono text-purple-700 font-bold">
-                        {formatCurrency(st.totalMpesaCollected)}
-                      </td>
-                      <td className="p-3.5 text-right font-mono text-amber-600 font-semibold">
-                        {formatCurrency(st.totalCreditIssued)}
-                      </td>
-                      <td className="p-3.5 text-right font-mono font-extrabold text-zinc-900 text-sm">
-                        {formatCurrency(st.totalSales)}
-                      </td>
-                      <td className="p-3.5 text-right text-zinc-400 font-mono text-[11px]">
-                        {st.lastOrderAt ? formatDate(st.lastOrderAt) : "No orders yet"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-4 bg-emerald-50/70 rounded-2xl space-y-1">
+                <span className="text-[10px] font-bold uppercase text-emerald-800">Expected Till Cash (Handover)</span>
+                <div className="text-xl font-extrabold text-emerald-700 font-mono">{formatCurrency(stats.cashRevenue)}</div>
+                <div className="text-[11px] text-emerald-600 font-medium">Verify physical cash in counter drawer</div>
+              </div>
+
+              <div className="p-4 bg-purple-50/70 rounded-2xl space-y-1">
+                <span className="text-[10px] font-bold uppercase text-purple-800">Direct M-Pesa STK Settlements</span>
+                <div className="text-xl font-extrabold text-purple-700 font-mono">{formatCurrency(stats.mpesaRevenue)}</div>
+                <div className="text-[11px] text-purple-600 font-medium">Received directly on Paybill/Till</div>
+              </div>
+
+              <div className="p-4 bg-amber-50/70 rounded-2xl space-y-1">
+                <span className="text-[10px] font-bold uppercase text-amber-800">Credit Issued This Shift</span>
+                <div className="text-xl font-extrabold text-amber-700 font-mono">{formatCurrency(stats.creditRevenue)}</div>
+                <div className="text-[11px] text-amber-600 font-medium">Charged to approved customer ledgers</div>
+              </div>
             </div>
           </div>
 
-          {/* Revenue Breakdown & System Audit Logs */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="card p-6 space-y-5 animate-fadeIn delay-4">
-              <h3 className="font-bold text-sm text-zinc-900 pb-3 border-b border-zinc-100">
-                Revenue by Payment Method
-              </h3>
-
-              <div className="space-y-5">
-                {revenueBreakdown.map((item) => (
-                  <div key={item.label}>
-                    <div className="flex justify-between text-xs font-semibold text-zinc-700 mb-2">
-                      <span>{item.label}</span>
-                      <span className="font-mono">{item.pct}%</span>
-                    </div>
-                    <div className="w-full bg-zinc-100 h-3 rounded-full overflow-hidden">
-                      <div
-                        className={`bg-gradient-to-r ${item.color} h-full rounded-full transition-all duration-700`}
-                        style={{ width: `${item.pct}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Real-Time System Audit Log Stream */}
-            <div className="card p-6 space-y-4 animate-fadeIn delay-4">
-              <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+          {/* Recent Wholesale Orders Stream & Revenue Breakdown */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Recent Orders List */}
+            <div className="lg:col-span-7 card p-6 space-y-4 animate-fadeIn delay-4">
+              <div className="flex justify-between items-center pb-3 border-b border-zinc-100">
                 <div className="flex items-center space-x-2">
-                  <History className="h-4 w-4 text-purple-600" />
-                  <h3 className="font-bold text-sm text-zinc-900">System Activity Audit Log</h3>
+                  <Receipt className="h-4 w-4 text-emerald-600" />
+                  <h3 className="font-bold text-sm text-zinc-900">Recent Wholesale Orders</h3>
                 </div>
-                <span className="text-[11px] text-zinc-400 font-medium">Last 50 Actions</span>
+                <button
+                  onClick={() => onNavigate?.("transactions")}
+                  className="text-xs font-semibold text-emerald-600 hover:text-emerald-800 flex items-center space-x-1"
+                >
+                  <span>View All</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
               </div>
 
-              <div className="max-h-[300px] overflow-y-auto space-y-2.5 pr-1">
-                {auditLogs.length === 0 ? (
-                  <div className="py-8 text-center text-zinc-400 text-xs font-medium">No audit entries logged yet.</div>
+              <div className="space-y-2.5">
+                {recentOrders.length === 0 ? (
+                  <div className="py-8 text-center text-zinc-400 text-xs font-medium">No recent orders found.</div>
                 ) : (
-                  auditLogs.map((log) => (
-                    <div key={log.id} className="p-3 bg-zinc-50 rounded-xl space-y-1 text-xs border border-zinc-100/80">
-                      <div className="flex justify-between items-center text-[11px]">
-                        <span className="font-semibold text-zinc-900 flex items-center space-x-1">
-                          <User className="h-3 w-3 text-zinc-400" />
-                          <span>{log.userName} ({log.userRole})</span>
+                  recentOrders.map((order) => (
+                    <div
+                      key={order.id}
+                      onClick={() => onNavigate?.("transactions")}
+                      className="p-3.5 bg-zinc-50 hover:bg-zinc-100/80 rounded-xl flex items-center justify-between transition-colors cursor-pointer text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="font-bold text-zinc-900 font-mono">{order.orderNumber}</div>
+                        <div className="text-zinc-500 font-medium">
+                          {order.customerName} · <span className="font-mono text-[11px]">{order.customerPhone}</span>
+                        </div>
+                      </div>
+
+                      <div className="text-right space-y-1">
+                        <div className="font-bold text-zinc-900 font-mono">{formatCurrency(order.totalAmount)}</div>
+                        <span className={`text-[9px] font-semibold px-2 py-0.5 rounded-full uppercase ${statusColor(order.status)}`}>
+                          {order.status}
                         </span>
-                        <span className="text-zinc-400 font-mono">{formatDate(log.createdAt)}</span>
                       </div>
-                      <div className="font-semibold text-emerald-700 text-[10px] uppercase tracking-wide">
-                        {log.action.replace(/_/g, " ")}
-                      </div>
-                      <div className="text-zinc-600 font-medium text-[11px] leading-relaxed">{log.details}</div>
                     </div>
                   ))
                 )}
+              </div>
+            </div>
+
+            {/* Revenue Breakdown & System Audit Stream */}
+            <div className="lg:col-span-5 space-y-6">
+              <div className="card p-6 space-y-5 animate-fadeIn delay-4">
+                <h3 className="font-bold text-sm text-zinc-900 pb-3 border-b border-zinc-100">
+                  Revenue Share by Channel
+                </h3>
+
+                <div className="space-y-4">
+                  {revenueBreakdown.map((item) => (
+                    <div key={item.label}>
+                      <div className="flex justify-between text-xs font-semibold text-zinc-700 mb-1.5">
+                        <span>{item.label}</span>
+                        <span className="font-mono">{item.pct}%</span>
+                      </div>
+                      <div className="w-full bg-zinc-100 h-2.5 rounded-full overflow-hidden">
+                        <div
+                          className={`bg-gradient-to-r ${item.color} h-full rounded-full transition-all duration-700`}
+                          style={{ width: `${item.pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Real-Time System Audit Log Stream */}
+              <div className="card p-6 space-y-4 animate-fadeIn delay-5">
+                <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+                  <div className="flex items-center space-x-2">
+                    <History className="h-4 w-4 text-purple-600" />
+                    <h3 className="font-bold text-sm text-zinc-900">System Activity Audit Log</h3>
+                  </div>
+                  <span className="text-[11px] text-zinc-400 font-medium">Last 50 Actions</span>
+                </div>
+
+                <div className="max-h-[220px] overflow-y-auto space-y-2 pr-1">
+                  {auditLogs.length === 0 ? (
+                    <div className="py-8 text-center text-zinc-400 text-xs font-medium">No audit entries logged yet.</div>
+                  ) : (
+                    auditLogs.map((log) => (
+                      <div key={log.id} className="p-3 bg-zinc-50 rounded-xl space-y-1 text-xs border border-zinc-100/80">
+                        <div className="flex justify-between items-center text-[11px]">
+                          <span className="font-semibold text-zinc-900 flex items-center space-x-1">
+                            <User className="h-3 w-3 text-zinc-400" />
+                            <span>{log.userName} ({log.userRole})</span>
+                          </span>
+                          <span className="text-zinc-400 font-mono">{formatDate(log.createdAt)}</span>
+                        </div>
+                        <div className="font-semibold text-emerald-700 text-[10px] uppercase tracking-wide">
+                          {log.action.replace(/_/g, " ")}
+                        </div>
+                        <div className="text-zinc-600 font-medium text-[11px] leading-relaxed">{log.details}</div>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             </div>
           </div>

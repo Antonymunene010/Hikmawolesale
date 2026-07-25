@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { formatCurrency } from "@/lib/utils";
 import { ThermalReceipt } from "./ThermalReceipt";
-import { Search, Plus, Minus, Trash2, Printer, CreditCard, DollarSign, Smartphone, CheckCircle, AlertCircle, ShoppingBag, Scissors, RotateCcw, ChevronUp, ChevronDown, X } from "lucide-react";
+import { Search, Plus, Minus, Trash2, Printer, CreditCard, DollarSign, Smartphone, CheckCircle, AlertCircle, ShoppingBag, Scissors, RotateCcw, ChevronUp, X } from "lucide-react";
 import { ReturnProcessor } from "./ReturnProcessor";
 
 interface Product {
@@ -141,10 +141,7 @@ export const CounterPOS: React.FC = () => {
   const totalAmount = cart.reduce((sum, item) => sum + item.product.sellingPrice * item.quantity, 0);
 
   const parsedUpfront = upfrontAmount ? Math.min(totalAmount, Math.max(0, parseFloat(upfrontAmount))) : 0;
-  const netCreditBalance = paymentMethod === "CREDIT" ? Math.max(0, totalAmount - parsedUpfront) : 0;
-
   const parsedSplitCash = splitCashAmount ? Math.min(totalAmount, Math.max(0, parseFloat(splitCashAmount))) : 0;
-  const splitCreditBalance = paymentMethod === "SPLIT" ? Math.max(0, totalAmount - parsedSplitCash) : 0;
 
   const handleCheckout = async () => {
     if (!cart.length) return;
@@ -245,7 +242,7 @@ export const CounterPOS: React.FC = () => {
           </span>
           <button
             onClick={() => setIsMobileCartOpen(false)}
-            className="lg:hidden p-1 text-zinc-400 hover:text-zinc-600 rounded-lg hover:bg-zinc-100"
+            className="lg:hidden p-1.5 text-zinc-400 hover:text-zinc-600 rounded-lg hover:bg-zinc-100"
           >
             <X className="h-5 w-5" />
           </button>
@@ -500,7 +497,7 @@ export const CounterPOS: React.FC = () => {
   );
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 p-4 max-w-7xl mx-auto pb-24 lg:pb-6">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 p-4 max-w-7xl mx-auto pb-28 lg:pb-6 relative">
       {/* Product Catalog Column */}
       <div className="lg:col-span-7 space-y-5">
         {/* Search & Category Filter */}
@@ -536,7 +533,18 @@ export const CounterPOS: React.FC = () => {
         {/* Product Catalog List */}
         <div className="card overflow-hidden animate-fadeIn delay-1">
           <div className="px-5 py-4 flex justify-between items-center">
-            <span className="font-bold text-sm text-zinc-900">Product Catalog</span>
+            <div className="flex items-center space-x-2">
+              <span className="font-bold text-sm text-zinc-900">Product Catalog</span>
+              {cart.length > 0 && (
+                <button
+                  onClick={() => setIsMobileCartOpen(true)}
+                  className="lg:hidden text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-full flex items-center space-x-1"
+                >
+                  <ShoppingBag className="h-3 w-3" />
+                  <span>Cart ({totalCartCount})</span>
+                </button>
+              )}
+            </div>
             <div className="flex items-center space-x-2">
               <span className="text-xs font-semibold bg-zinc-100 text-zinc-600 px-3 py-1 rounded-full">
                 {filteredProducts.length} Items
@@ -612,20 +620,26 @@ export const CounterPOS: React.FC = () => {
         {cartPanelContent}
       </div>
 
-      {/* Mobile Sticky Floating Cart Bar */}
+      {/* Fixed Mobile Floating Bottom Cart Bar */}
       {cart.length > 0 && (
-        <div className="lg:hidden fixed bottom-4 left-4 right-4 z-40 animate-slideUp">
+        <div className="lg:hidden fixed bottom-5 inset-x-4 z-[100] animate-slideUp max-w-md mx-auto">
           <button
             onClick={() => setIsMobileCartOpen(true)}
-            className="w-full py-3.5 px-5 gradient-primary text-white rounded-2xl font-bold text-xs flex items-center justify-between shadow-xl glow-primary active:scale-[0.98] transition-all"
+            className="w-full py-3.5 px-5 gradient-primary text-white rounded-2xl font-bold text-xs flex items-center justify-between shadow-2xl glow-primary active:scale-[0.98] transition-all border border-white/20"
           >
-            <div className="flex items-center space-x-2">
-              <ShoppingBag className="h-4 w-4" />
-              <span>View Cart ({totalCartCount} Items)</span>
+            <div className="flex items-center space-x-2.5">
+              <div className="bg-white/20 p-1.5 rounded-lg">
+                <ShoppingBag className="h-4 w-4" />
+              </div>
+              <div className="text-left">
+                <div className="font-bold text-xs">View Cart ({totalCartCount} Items)</div>
+                <div className="text-[10px] text-emerald-100 font-medium">Tap to open checkout drawer</div>
+              </div>
             </div>
-            <div className="flex items-center space-x-1.5 font-mono text-sm font-black">
+
+            <div className="flex items-center space-x-2 font-mono text-sm font-black">
               <span>{formatCurrency(totalAmount)}</span>
-              <ChevronUp className="h-4 w-4" />
+              <ChevronUp className="h-5 w-5" />
             </div>
           </button>
         </div>
@@ -633,12 +647,12 @@ export const CounterPOS: React.FC = () => {
 
       {/* Mobile Cart Expandable Bottom Sheet Drawer */}
       {isMobileCartOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex items-end">
+        <div className="lg:hidden fixed inset-0 z-[101] flex items-end">
           <div
-            className="fixed inset-0 bg-zinc-950/40 backdrop-blur-xs animate-fadeIn"
+            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-xs animate-fadeIn"
             onClick={() => setIsMobileCartOpen(false)}
           />
-          <div className="relative w-full bg-white rounded-t-3xl max-h-[85vh] flex flex-col z-10 animate-slideUp overflow-hidden shadow-2xl">
+          <div className="relative w-full bg-white rounded-t-3xl max-h-[88vh] flex flex-col z-10 animate-slideUp overflow-hidden shadow-2xl border-t border-zinc-100">
             {cartPanelContent}
           </div>
         </div>
