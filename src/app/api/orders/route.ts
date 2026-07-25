@@ -50,6 +50,8 @@ export async function POST(req: Request) {
       customerPhone,
       orderType, // WALK_IN or PHONE
       paymentMethod, // CASH, MPESA, CREDIT
+      upfrontAmount: rawUpfront, // Deposit paid upfront
+      upfrontMethod, // CASH or MPESA for upfront deposit
       items, // [{ productId, quantity }]
       notes,
     } = await req.json();
@@ -58,7 +60,26 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Customer info and order items are required" }, { status: 400 });
     }
 
-    // Validate products & stock
+    // 1. Verify staff user exists in database for createdById relation
+    let dbUser = await db.user.findUnique({ where: { id: user.id } });
+    if (!dbUser) {
+      dbUser = await db.user.findFirst({ where: { isActive: true } });
+    }
+    if (!dbUser) {
+      return NextResponse.json({ error: "No active staff account found to process order" }, { status: 400 });
+    }
+
+    // 2. Verify customer if customerId passed
+    let validCustomerId: string | null = null;
+    let customer = null;
+    if (customerId && typeof customerId === "string" && customerId.trim() !== "") {
+      customer = await db.customer.findUnique({ where: { id: customerId } });
+      if (customer) {
+        validCustomerId = customer.id;
+      }
+    }
+
+    // 3. Validate products & stock
     const productIds = items.map((i: any) => i.productId);
     const dbProducts = await db.product.findMany({
       where: { id: { in: productIds } },
@@ -99,21 +120,21 @@ export async function POST(req: Request) {
       });
     }
 
-    // Handle Credit Check
-    let customer = null;
-    if (customerId) {
-      customer = await db.customer.findUnique({ where: { id: customerId } });
-    }
+    // Handle Upfront Deposit & Credit Calculation
+    const isCredit = paymentMethod === "CREDIT";
+    const isPaidInFull = paymentMethod === "CASH";
+    const upfrontAmount = isCredit && rawUpfront ? Math.min(totalAmount, Math.max(0, parseFloat(rawUpfront))) : 0;
+    const netCreditAmount = isCredit ? totalAmount - upfrontAmount : 0;
 
-    if (paymentMethod === "CREDIT") {
+    if (isCredit) {
       if (!customer) {
-        return NextResponse.json({ error: "Customer account required for credit orders" }, { status: 400 });
+        return NextResponse.json({ error: "Registered customer account required for credit orders" }, { status: 400 });
       }
       const availableCredit = customer.creditLimit - customer.creditBalance;
-      if (totalAmount > availableCredit) {
+      if (netCreditAmount > availableCredit) {
         return NextResponse.json(
           {
-            error: `Credit limit exceeded. Available credit: KES ${availableCredit.toLocaleString()}, Order Total: KES ${totalAmount.toLocaleString()}`,
+            error: `Net credit (KES ${netCreditAmount.toLocaleString()}) exceeds available credit (KES ${availableCredit.toLocaleString()}).`,
           },
           { status: 400 }
         );
@@ -121,25 +142,39 @@ export async function POST(req: Request) {
     }
 
     const orderNumber = generateOrderNumber();
-    const isPaid = paymentMethod === "CASH";
-    const isCredit = paymentMethod === "CREDIT";
 
-    // Create Order with Prisma transaction
+    // Determine payment status
+    let paymentStatus: "UNPAID" | "PARTIAL" | "PAID" | "CREDIT" = "UNPAID";
+    if (isPaidInFull) {
+      paymentStatus = "PAID";
+    } else if (isCredit) {
+      if (upfrontAmount >= totalAmount) {
+        paymentStatus = "PAID";
+      } else if (upfrontAmount > 0) {
+        paymentStatus = "PARTIAL";
+      } else {
+        paymentStatus = "CREDIT";
+      }
+    }
+
+    const amountPaid = isPaidInFull ? totalAmount : upfrontAmount;
+
+    // Execute order creation in database transaction
     const newOrder = await db.$transaction(async (tx) => {
-      // 1. Create order
+      // Create order with validated createdById and customerId
       const createdOrder = await tx.order.create({
         data: {
           orderNumber,
-          customerId: customerId || null,
+          customerId: validCustomerId,
           customerName,
           customerPhone,
-          createdById: user.id,
+          createdById: dbUser.id,
           orderType: orderType || "WALK_IN",
           status: "PENDING",
-          paymentStatus: isPaid ? "PAID" : isCredit ? "CREDIT" : "UNPAID",
+          paymentStatus,
           paymentMethod: paymentMethod || "CASH",
           totalAmount,
-          amountPaid: isPaid ? totalAmount : 0,
+          amountPaid,
           notes: notes || null,
           items: {
             create: orderItemsData,
@@ -151,7 +186,7 @@ export async function POST(req: Request) {
         },
       });
 
-      // 2. Update Product Stock
+      // Decrement product stock
       for (const item of items) {
         await tx.product.update({
           where: { id: item.productId },
@@ -163,39 +198,42 @@ export async function POST(req: Request) {
         });
       }
 
-      // 3. Update Customer Credit Balance if Credit Payment
-      if (isCredit && customerId) {
+      // Update customer credit balance by net credit amount
+      if (isCredit && validCustomerId && netCreditAmount > 0) {
         const updatedCust = await tx.customer.update({
-          where: { id: customerId },
+          where: { id: validCustomerId },
           data: {
             creditBalance: {
-              increment: totalAmount,
+              increment: netCreditAmount,
             },
           },
         });
 
         await tx.creditLedger.create({
           data: {
-            customerId,
+            customerId: validCustomerId,
             orderId: createdOrder.id,
             type: "CHARGE",
-            amount: totalAmount,
+            amount: netCreditAmount,
             runningBalance: updatedCust.creditBalance,
-            description: `Credit order #${orderNumber}`,
+            description:
+              upfrontAmount > 0
+                ? `Credit order #${orderNumber} (Total: KES ${totalAmount.toLocaleString()}, Deposit: KES ${upfrontAmount.toLocaleString()})`
+                : `Credit order #${orderNumber}`,
           },
         });
       }
 
-      // 4. Create Payment record if Cash
-      if (isPaid && customerId) {
+      // Log payment record for upfront deposit or full cash payment
+      if (amountPaid > 0 && validCustomerId) {
         await tx.payment.create({
           data: {
             orderId: createdOrder.id,
-            customerId,
-            amount: totalAmount,
-            method: "CASH",
+            customerId: validCustomerId,
+            amount: amountPaid,
+            method: isPaidInFull ? "CASH" : upfrontMethod || "CASH",
             status: "COMPLETED",
-            notes: `Cash payment at counter`,
+            notes: isPaidInFull ? "Full cash payment" : `Upfront deposit (${upfrontMethod || "CASH"})`,
           },
         });
       }
@@ -203,7 +241,7 @@ export async function POST(req: Request) {
       return createdOrder;
     });
 
-    // Send email confirmation asynchronously if customer email exists
+    // Async email confirmation
     if (customer?.email) {
       sendOrderConfirmationEmail(customer.email, {
         orderNumber: newOrder.orderNumber,

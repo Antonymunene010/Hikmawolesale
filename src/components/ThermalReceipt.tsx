@@ -26,6 +26,8 @@ interface ThermalReceiptProps {
 }
 
 export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({ order }) => {
+  const remainingCredit = order.paymentMethod === "CREDIT" ? Math.max(0, order.totalAmount - order.amountPaid) : 0;
+
   return (
     <div className="thermal-receipt bg-white text-black font-mono text-[11px] p-2 max-w-[80mm] mx-auto border border-dashed border-gray-300">
       {/* Header */}
@@ -84,12 +86,27 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({ order }) => {
         </tbody>
       </table>
 
-      {/* Totals */}
+      {/* Totals & Upfront Deposit Breakdown */}
       <div className="space-y-1 border-b border-black pb-2 mb-2 text-[11px]">
         <div className="flex justify-between font-bold text-xs">
           <span>TOTAL AMOUNT:</span>
           <span>{formatCurrency(order.totalAmount)}</span>
         </div>
+
+        {order.amountPaid > 0 && order.paymentMethod === "CREDIT" && (
+          <div className="flex justify-between text-[10px] font-semibold text-emerald-800">
+            <span>UPFRONT DEPOSIT PAID:</span>
+            <span>{formatCurrency(order.amountPaid)}</span>
+          </div>
+        )}
+
+        {remainingCredit > 0 && (
+          <div className="flex justify-between text-[10px] font-bold text-gray-900">
+            <span>NET CREDIT ADDED:</span>
+            <span>{formatCurrency(remainingCredit)}</span>
+          </div>
+        )}
+
         <div className="flex justify-between text-[10px]">
           <span>PAYMENT METHOD:</span>
           <span className="font-bold uppercase">{order.paymentMethod}</span>
@@ -98,12 +115,6 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({ order }) => {
           <span>PAYMENT STATUS:</span>
           <span className="font-bold uppercase">{order.paymentStatus}</span>
         </div>
-        {order.paymentMethod === "CREDIT" && (
-          <div className="flex justify-between text-[10px] font-semibold text-gray-700">
-            <span>CREDIT DEBITED:</span>
-            <span>{formatCurrency(order.totalAmount)}</span>
-          </div>
-        )}
       </div>
 
       {/* Footer */}

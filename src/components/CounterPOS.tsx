@@ -43,6 +43,8 @@ export const CounterPOS: React.FC = () => {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "MPESA" | "CREDIT">("CASH");
+  const [upfrontAmount, setUpfrontAmount] = useState<string>("");
+  const [upfrontMethod, setUpfrontMethod] = useState<"CASH" | "MPESA">("CASH");
   const [notes, setNotes] = useState("");
 
   // STK Push & Modal state
@@ -70,7 +72,7 @@ export const CounterPOS: React.FC = () => {
       setCustomers(dataCust.customers || []);
     } catch (err) {
       console.error("Error loading POS data:", err);
-    } finally {
+    } fontally: {
       setLoading(false);
     }
   };
@@ -134,6 +136,9 @@ export const CounterPOS: React.FC = () => {
 
   const totalAmount = cart.reduce((sum, item) => sum + item.product.sellingPrice * item.quantity, 0);
 
+  const parsedUpfront = upfrontAmount ? Math.min(totalAmount, Math.max(0, parseFloat(upfrontAmount))) : 0;
+  const netCreditBalance = paymentMethod === "CREDIT" ? Math.max(0, totalAmount - parsedUpfront) : 0;
+
   const handleCheckout = async () => {
     if (!cart.length) return;
     if (!customerName || !customerPhone) {
@@ -152,6 +157,8 @@ export const CounterPOS: React.FC = () => {
         customerPhone,
         orderType,
         paymentMethod,
+        upfrontAmount: paymentMethod === "CREDIT" ? parsedUpfront : 0,
+        upfrontMethod: paymentMethod === "CREDIT" ? upfrontMethod : null,
         items: cart.map((item) => ({
           productId: item.product.id,
           quantity: item.quantity,
@@ -170,8 +177,11 @@ export const CounterPOS: React.FC = () => {
         throw new Error(data.error || "Failed to create order");
       }
 
-      // If M-Pesa selected, trigger STK Push
-      if (paymentMethod === "MPESA") {
+      // If full M-Pesa OR upfront M-Pesa selected, trigger STK Push
+      const triggerMpesaAmount =
+        paymentMethod === "MPESA" ? totalAmount : paymentMethod === "CREDIT" && upfrontMethod === "MPESA" ? parsedUpfront : 0;
+
+      if (triggerMpesaAmount > 0) {
         setStkLoading(true);
         const stkRes = await fetch("/api/payments/stk-push", {
           method: "POST",
@@ -180,7 +190,7 @@ export const CounterPOS: React.FC = () => {
             orderId: data.order.id,
             customerId: selectedCustomerId || null,
             phoneNumber: customerPhone,
-            amount: totalAmount,
+            amount: triggerMpesaAmount,
             accountReference: data.order.orderNumber,
           }),
         });
@@ -197,6 +207,7 @@ export const CounterPOS: React.FC = () => {
 
       setCompletedOrder(data.order);
       setCart([]);
+      setUpfrontAmount("");
       fetchData();
     } catch (err: any) {
       setErrorMessage(err.message);
@@ -243,7 +254,7 @@ export const CounterPOS: React.FC = () => {
           </div>
         </div>
 
-        {/* Product Grid / List Container */}
+        {/* Product Catalog List */}
         <div className="bg-white rounded-3xl border border-slate-100 soft-shadow overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
             <span className="font-extrabold text-sm text-slate-900">Wholesale Product Catalog</span>
@@ -316,20 +327,20 @@ export const CounterPOS: React.FC = () => {
             <ShoppingBag className="h-4 w-4 text-emerald-600" />
             <span className="font-extrabold text-sm text-slate-900">Current Order Cart</span>
           </div>
-          <span className="text-xs font-bold bg-emerald-5 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full font-mono">
+          <span className="text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full font-mono">
             {cart.reduce((a, b) => a + b.quantity, 0)} Items
           </span>
         </div>
 
         {/* Cart Items List */}
-        <div className="p-4 flex-1 overflow-y-auto max-h-[260px] divide-y divide-slate-100">
+        <div className="p-4 flex-1 overflow-y-auto max-h-[220px] divide-y divide-slate-100">
           {cart.length === 0 ? (
-            <div className="text-center py-12 text-slate-400 text-xs font-medium">
+            <div className="text-center py-10 text-slate-400 text-xs font-medium">
               Cart is empty. Select products from the catalog.
             </div>
           ) : (
             cart.map((item) => (
-              <div key={item.product.id} className="py-3 flex items-center justify-between">
+              <div key={item.product.id} className="py-2.5 flex items-center justify-between">
                 <div className="max-w-[170px]">
                   <div className="font-bold text-slate-900 text-xs truncate">{item.product.name}</div>
                   <div className="text-[11px] text-slate-400 font-medium">
@@ -371,13 +382,13 @@ export const CounterPOS: React.FC = () => {
         </div>
 
         {/* Order Info & Checkout Form */}
-        <div className="p-5 border-t border-slate-100 bg-slate-50/50 space-y-4">
+        <div className="p-5 border-t border-slate-100 bg-slate-50/50 space-y-3.5">
           {/* Order Type Toggle */}
           <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100/70 rounded-2xl">
             <button
               type="button"
               onClick={() => setOrderType("WALK_IN")}
-              className={`py-2 text-xs font-bold rounded-xl transition-all ${
+              className={`py-1.5 text-xs font-bold rounded-xl transition-all ${
                 orderType === "WALK_IN"
                   ? "bg-white text-slate-900 shadow-sm"
                   : "text-slate-500 hover:text-slate-900"
@@ -388,7 +399,7 @@ export const CounterPOS: React.FC = () => {
             <button
               type="button"
               onClick={() => setOrderType("PHONE")}
-              className={`py-2 text-xs font-bold rounded-xl transition-all ${
+              className={`py-1.5 text-xs font-bold rounded-xl transition-all ${
                 orderType === "PHONE"
                   ? "bg-white text-slate-900 shadow-sm"
                   : "text-slate-500 hover:text-slate-900"
@@ -441,58 +452,89 @@ export const CounterPOS: React.FC = () => {
           </div>
 
           {/* Payment Method Pills */}
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <label className="text-xs font-bold text-slate-700 block">Payment Method</label>
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => setPaymentMethod("CASH")}
-                className={`py-2.5 text-xs font-bold rounded-2xl border transition-all flex flex-col items-center justify-center space-y-1 ${
+                className={`py-2 text-xs font-bold rounded-2xl border transition-all flex flex-col items-center justify-center space-y-0.5 ${
                   paymentMethod === "CASH"
                     ? "bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/10"
                     : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                 }`}
               >
-                <DollarSign className="h-4 w-4" />
+                <DollarSign className="h-3.5 w-3.5" />
                 <span>Cash</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setPaymentMethod("MPESA")}
-                className={`py-2.5 text-xs font-bold rounded-2xl border transition-all flex flex-col items-center justify-center space-y-1 ${
+                className={`py-2 text-xs font-bold rounded-2xl border transition-all flex flex-col items-center justify-center space-y-0.5 ${
                   paymentMethod === "MPESA"
                     ? "bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/10"
                     : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                 }`}
               >
-                <Smartphone className="h-4 w-4" />
+                <Smartphone className="h-3.5 w-3.5" />
                 <span>M-Pesa STK</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setPaymentMethod("CREDIT")}
-                className={`py-2.5 text-xs font-bold rounded-2xl border transition-all flex flex-col items-center justify-center space-y-1 ${
+                className={`py-2 text-xs font-bold rounded-2xl border transition-all flex flex-col items-center justify-center space-y-0.5 ${
                   paymentMethod === "CREDIT"
                     ? "bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/10"
                     : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                 }`}
               >
-                <CreditCard className="h-4 w-4" />
+                <CreditCard className="h-3.5 w-3.5" />
                 <span>Credit</span>
               </button>
             </div>
           </div>
 
-          {/* Credit Check Alert */}
-          {paymentMethod === "CREDIT" && selectedCustomer && (
-            <div className="p-3 bg-amber-50/80 border border-amber-200/80 rounded-2xl text-xs text-amber-900 space-y-0.5">
-              <div>Limit: {formatCurrency(selectedCustomer.creditLimit)}</div>
-              <div>Current Balance: {formatCurrency(selectedCustomer.creditBalance)}</div>
-              <div className="font-bold text-amber-950">
-                Available: {formatCurrency(selectedCustomer.creditLimit - selectedCustomer.creditBalance)}
+          {/* Upfront Deposit Input for Credit Payment Method */}
+          {paymentMethod === "CREDIT" && (
+            <div className="p-3 bg-amber-50/90 border border-amber-200/80 rounded-2xl space-y-2">
+              <div className="flex justify-between items-center text-xs font-bold text-amber-950">
+                <span>Upfront Deposit / Down Payment</span>
+                <span className="text-[11px] text-amber-700">Optional</span>
               </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  placeholder="Deposit (e.g. 2000)"
+                  value={upfrontAmount}
+                  onChange={(e) => setUpfrontAmount(e.target.value)}
+                  className="w-full text-xs p-2 bg-white border border-amber-200 rounded-xl font-mono text-slate-900 focus:outline-none"
+                />
+
+                <select
+                  value={upfrontMethod}
+                  onChange={(e) => setUpfrontMethod(e.target.value as "CASH" | "MPESA")}
+                  className="w-full text-xs p-2 bg-white border border-amber-200 rounded-xl font-medium text-slate-900 focus:outline-none"
+                >
+                  <option value="CASH">Cash Deposit</option>
+                  <option value="MPESA">M-Pesa Deposit</option>
+                </select>
+              </div>
+
+              {parsedUpfront > 0 && (
+                <div className="text-[11px] space-y-0.5 text-amber-900 pt-1 border-t border-amber-200/60">
+                  <div className="flex justify-between">
+                    <span>Upfront Paid Now:</span>
+                    <span className="font-bold font-mono">{formatCurrency(parsedUpfront)}</span>
+                  </div>
+                  <div className="flex justify-between font-bold text-amber-950">
+                    <span>Net Credit Added:</span>
+                    <span className="font-mono">{formatCurrency(netCreditBalance)}</span>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -504,7 +546,7 @@ export const CounterPOS: React.FC = () => {
           )}
 
           {/* Total & Confirm Order */}
-          <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
+          <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
             <div>
               <div className="text-[11px] text-slate-400 font-bold uppercase">Total Payable</div>
               <div className="text-xl font-black text-slate-900 font-mono">{formatCurrency(totalAmount)}</div>
