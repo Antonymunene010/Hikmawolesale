@@ -31,10 +31,10 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({ user }) => {
   const [activeTab, setActiveTab] = useState(defaultTab);
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col">
+    <div className="min-h-screen bg-white flex flex-col">
       <Navbar user={user} activeTab={activeTab} setActiveTab={setActiveTab} />
 
-      <main className="flex-1 py-4">
+      <main className="flex-1 py-6 animate-fadeIn" key={activeTab}>
         {activeTab === "pos" && <CounterPOS />}
         {activeTab === "store" && <StoreQueue />}
         {activeTab === "delivery" && <DeliveryQueue />}
@@ -44,10 +44,12 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({ user }) => {
         {activeTab === "transactions" && <TransactionHistory userId={user.id} userRole={user.role} />}
       </main>
 
-      <footer className="bg-slate-900 text-slate-400 text-xs py-3 text-center border-t border-slate-800 no-print">
+      <footer className="text-zinc-400 text-xs py-4 text-center no-print">
         <div className="max-w-7xl mx-auto px-4 flex justify-between items-center">
-          <div>Hikma Wholesalers System • Lamu Town</div>
-          <div>Need Assistance? Call: <strong className="text-emerald-400">0116261116</strong></div>
+          <div className="font-medium">Hikma Wholesalers · Lamu Town</div>
+          <div>
+            Need help? <span className="text-emerald-600 font-semibold">0116261116</span>
+          </div>
         </div>
       </footer>
     </div>

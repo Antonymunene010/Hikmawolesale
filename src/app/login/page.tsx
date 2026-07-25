@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Store, ArrowRight, Eye, EyeOff, Phone } from "lucide-react";
+import { Store, ArrowRight, Eye, EyeOff, Shield, ShoppingCart, Warehouse, Truck } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -41,50 +41,56 @@ export default function LoginPage() {
     setPassword("password123");
   };
 
-  return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center p-4 sm:p-6">
-      {/* Background Decorative Blur Circles */}
-      <div className="fixed top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-emerald-100/60 rounded-full blur-3xl pointer-events-none" />
-      <div className="fixed bottom-1/4 right-1/3 w-80 h-80 bg-blue-100/50 rounded-full blur-3xl pointer-events-none" />
+  const quickLogins = [
+    { email: "admin@hikma.com", name: "Ahmed", role: "Owner", icon: Shield, color: "text-emerald-600 bg-emerald-50" },
+    { email: "counter@hikma.com", name: "Fatuma", role: "Counter", icon: ShoppingCart, color: "text-blue-600 bg-blue-50" },
+    { email: "store@hikma.com", name: "Hassan", role: "Store", icon: Warehouse, color: "text-amber-600 bg-amber-50" },
+    { email: "delivery@hikma.com", name: "Omar", role: "Delivery", icon: Truck, color: "text-purple-600 bg-purple-50" },
+  ];
 
-      <div className="relative max-w-md w-full bg-white rounded-3xl p-8 sm:p-10 shadow-xl shadow-slate-200/50 border border-slate-100 space-y-7">
+  return (
+    <div className="min-h-screen bg-white flex flex-col justify-center items-center p-4 sm:p-6 relative overflow-hidden">
+      {/* Decorative gradient blobs */}
+      <div className="fixed top-0 right-0 w-[600px] h-[600px] bg-emerald-100/40 rounded-full blur-[120px] animate-pulse-glow pointer-events-none" />
+      <div className="fixed bottom-0 left-0 w-[500px] h-[500px] bg-blue-50/50 rounded-full blur-[100px] animate-pulse-glow pointer-events-none" style={{ animationDelay: "2s" }} />
+
+      <div className="relative max-w-md w-full card p-8 sm:p-10 space-y-7 animate-fadeIn">
         {/* Brand Header */}
-        <div className="text-center space-y-3">
-          <div className="inline-flex items-center justify-center bg-slate-900 text-emerald-400 p-3.5 rounded-2xl shadow-sm">
+        <div className="text-center space-y-4">
+          <div className="inline-flex items-center justify-center gradient-primary text-white p-4 rounded-2xl shadow-lg glow-primary">
             <Store className="h-7 w-7" />
           </div>
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Hikma Wholesalers</h1>
-            <p className="text-xs font-semibold text-slate-400 mt-1 flex items-center justify-center space-x-1">
-              <span>Lamu Town</span>
-              <span>•</span>
-              <span className="text-emerald-600 font-mono">TEL 0116261116</span>
+            <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900">Hikma Wholesalers</h1>
+            <p className="text-sm text-zinc-400 mt-1 font-medium">
+              Lamu Town <span className="mx-1.5 text-zinc-300">·</span>
+              <span className="text-emerald-600 font-semibold">0116261116</span>
             </p>
           </div>
         </div>
 
         {error && (
-          <div className="p-3.5 bg-rose-50 text-rose-700 text-xs font-semibold rounded-2xl border border-rose-100 text-center">
+          <div className="p-3.5 bg-red-50 text-red-600 text-sm font-medium rounded-xl text-center animate-fadeIn">
             {error}
           </div>
         )}
 
         {/* Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 block">Email Address</label>
+            <label className="text-sm font-semibold text-zinc-600 block">Email</label>
             <input
               type="email"
               required
               placeholder="staff@hikma.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 text-slate-900 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-all font-medium"
+              className="w-full px-4 py-3 input-clean text-sm font-medium text-zinc-900 placeholder:text-zinc-400"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 block">Password</label>
+            <label className="text-sm font-semibold text-zinc-600 block">Password</label>
             <div className="relative">
               <input
                 type={showPassword ? "text" : "password"}
@@ -92,12 +98,12 @@ export default function LoginPage() {
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-3 pr-12 bg-slate-50 border border-slate-200 text-slate-900 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-all font-medium"
+                className="w-full px-4 py-3 pr-12 input-clean text-sm font-medium text-zinc-900 placeholder:text-zinc-400"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition-colors p-1 rounded-lg hover:bg-slate-100"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 transition-colors p-1.5 rounded-lg hover:bg-zinc-100"
                 tabIndex={-1}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -108,10 +114,10 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className={`w-full py-3.5 rounded-2xl font-bold text-sm text-white transition-all shadow-lg flex items-center justify-center space-x-2 ${
+            className={`w-full py-3.5 rounded-xl font-semibold text-sm text-white transition-all flex items-center justify-center space-x-2 ${
               loading
-                ? "bg-slate-300 cursor-not-allowed shadow-none"
-                : "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20 active:scale-[0.99]"
+                ? "bg-zinc-200 text-zinc-400 cursor-not-allowed"
+                : "gradient-primary glow-primary hover:glow-primary-hover active:scale-[0.98]"
             }`}
           >
             <span>{loading ? "Signing in..." : "Sign In"}</span>
@@ -119,36 +125,31 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* Quick Demo Sign In Buttons */}
-        <div className="border-t border-slate-100 pt-5 space-y-3">
-          <div className="text-[11px] font-bold text-slate-400 text-center uppercase tracking-wider">
+        {/* Quick Demo Sign In */}
+        <div className="pt-5 space-y-3 border-t border-zinc-100">
+          <div className="text-xs font-semibold text-zinc-400 text-center uppercase tracking-widest">
             Quick Staff Sign-In
           </div>
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <button
-              onClick={() => fillQuickLogin("admin@hikma.com")}
-              className="p-2.5 bg-slate-50 hover:bg-emerald-50 text-slate-800 hover:text-emerald-700 rounded-xl font-semibold text-left transition-colors border border-slate-100 truncate"
-            >
-              Ahmed (Owner)
-            </button>
-            <button
-              onClick={() => fillQuickLogin("counter@hikma.com")}
-              className="p-2.5 bg-slate-50 hover:bg-blue-50 text-slate-800 hover:text-blue-700 rounded-xl font-semibold text-left transition-colors border border-slate-100 truncate"
-            >
-              Fatuma (Counter)
-            </button>
-            <button
-              onClick={() => fillQuickLogin("store@hikma.com")}
-              className="p-2.5 bg-slate-50 hover:bg-amber-50 text-slate-800 hover:text-amber-700 rounded-xl font-semibold text-left transition-colors border border-slate-100 truncate"
-            >
-              Hassan (Store)
-            </button>
-            <button
-              onClick={() => fillQuickLogin("delivery@hikma.com")}
-              className="p-2.5 bg-slate-50 hover:bg-purple-50 text-slate-800 hover:text-purple-700 rounded-xl font-semibold text-left transition-colors border border-slate-100 truncate"
-            >
-              Omar (Delivery)
-            </button>
+          <div className="grid grid-cols-2 gap-2.5">
+            {quickLogins.map((q) => {
+              const Icon = q.icon;
+              return (
+                <button
+                  key={q.email}
+                  onClick={() => fillQuickLogin(q.email)}
+                  className="p-3 bg-white hover:bg-zinc-50 rounded-xl font-medium text-sm text-left transition-all flex items-center space-x-3 card-hover"
+                  style={{ boxShadow: "0 1px 4px rgba(0,0,0,0.05)" }}
+                >
+                  <div className={`p-2 rounded-lg ${q.color}`}>
+                    <Icon className="h-3.5 w-3.5" />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-zinc-800 text-xs">{q.name}</div>
+                    <div className="text-[11px] text-zinc-400">{q.role}</div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

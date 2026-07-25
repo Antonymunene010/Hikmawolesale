@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useRouter } from "next/navigation";
-import { Store, ShoppingCart, Warehouse, Truck, Users, Package, BarChart3, LogOut, Phone, Receipt } from "lucide-react";
+import { Store, ShoppingCart, Warehouse, Truck, Users, Package, BarChart3, LogOut, Receipt } from "lucide-react";
 
 interface NavbarProps {
   user: {
@@ -35,62 +35,64 @@ export const Navbar: React.FC<NavbarProps> = ({ user, activeTab, setActiveTab })
 
   const allowedNav = navItems.filter((item) => item.roles.includes(user.role));
 
-  const roleStyles: Record<string, string> = {
-    ADMIN: "bg-emerald-50 text-emerald-700 border-emerald-200/60",
-    COUNTER: "bg-blue-50 text-blue-700 border-blue-200/60",
-    STORE: "bg-amber-50 text-amber-700 border-amber-200/60",
-    DELIVERY: "bg-purple-50 text-purple-700 border-purple-200/60",
+  const roleConfig: Record<string, { bg: string; text: string }> = {
+    ADMIN: { bg: "bg-emerald-50", text: "text-emerald-700" },
+    COUNTER: { bg: "bg-blue-50", text: "text-blue-700" },
+    STORE: { bg: "bg-amber-50", text: "text-amber-700" },
+    DELIVERY: { bg: "bg-purple-50", text: "text-purple-700" },
   };
 
+  const role = roleConfig[user.role] || { bg: "bg-zinc-100", text: "text-zinc-600" };
+
+  // Get user initials for avatar
+  const initials = user.name
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+
   return (
-    <header className="bg-white/90 backdrop-blur-md border-b border-slate-100 sticky top-0 z-40 no-print">
+    <header className="bg-white/95 backdrop-blur-md sticky top-0 z-40 no-print" style={{ boxShadow: "0 1px 8px rgba(0,0,0,0.04)" }}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
-          {/* Brand Logo & Store Info */}
+          {/* Brand */}
           <div className="flex items-center space-x-3">
-            <div className="bg-slate-900 text-emerald-400 p-2.5 rounded-2xl shadow-sm">
+            <div className="gradient-primary text-white p-2.5 rounded-xl shadow-sm">
               <Store className="h-5 w-5" />
             </div>
             <div>
-              <div className="flex items-center space-x-2">
-                <span className="font-extrabold text-slate-900 tracking-tight text-base">Hikma Wholesalers</span>
-                <span className="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
-                  Lamu
-                </span>
-              </div>
-              <div className="flex items-center text-xs text-slate-400 space-x-1 font-mono">
-                <Phone className="h-3 w-3 text-emerald-600" />
-                <span>0116261116</span>
-              </div>
+              <span className="font-extrabold text-zinc-900 tracking-tight text-[15px]">Hikma Wholesalers</span>
+              <div className="text-[11px] text-zinc-400 font-medium">Lamu Town</div>
             </div>
           </div>
 
-          {/* Active User Info & Logout */}
+          {/* User Info & Logout */}
           <div className="flex items-center space-x-3">
-            <div className="text-right hidden sm:block">
-              <div className="text-xs font-bold text-slate-900">{user.name}</div>
-              <span
-                className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full border ${
-                  roleStyles[user.role] || "bg-slate-100 text-slate-600"
-                }`}
-              >
-                {user.role} STAFF
-              </span>
+            <div className="hidden sm:flex items-center space-x-3">
+              <div className="text-right">
+                <div className="text-xs font-semibold text-zinc-800">{user.name}</div>
+                <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${role.bg} ${role.text}`}>
+                  {user.role}
+                </span>
+              </div>
+              <div className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold ${role.bg} ${role.text}`}>
+                {initials}
+              </div>
             </div>
 
             <button
               onClick={handleLogout}
-              className="p-2 text-slate-400 hover:text-slate-900 hover:bg-slate-50 rounded-2xl transition-all flex items-center space-x-1 text-xs font-semibold"
+              className="p-2 text-zinc-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
               title="Sign out"
             >
-              <LogOut className="h-4 w-4 text-rose-500" />
-              <span className="hidden md:inline">Logout</span>
+              <LogOut className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* Tab Navigation Pill Bar */}
-        <div className="flex space-x-1 overflow-x-auto py-2 border-t border-slate-100">
+        {/* Tab Navigation */}
+        <div className="flex space-x-1 overflow-x-auto pb-3 -mt-1">
           {allowedNav.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -98,13 +100,13 @@ export const Navbar: React.FC<NavbarProps> = ({ user, activeTab, setActiveTab })
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`flex items-center space-x-2 px-4 py-2 text-xs font-bold rounded-2xl transition-all whitespace-nowrap ${
+                className={`flex items-center space-x-2 px-4 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap ${
                   isActive
-                    ? "bg-slate-900 text-white shadow-md shadow-slate-900/10"
-                    : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                    ? "gradient-primary text-white shadow-md glow-primary"
+                    : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-800"
                 }`}
               >
-                <Icon className={`h-4 w-4 ${isActive ? "text-emerald-400" : "text-slate-400"}`} />
+                <Icon className={`h-4 w-4 ${isActive ? "text-white" : "text-zinc-400"}`} />
                 <span>{item.label}</span>
               </button>
             );

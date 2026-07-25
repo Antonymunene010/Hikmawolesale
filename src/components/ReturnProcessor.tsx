@@ -169,24 +169,39 @@ export const ReturnProcessor: React.FC<ReturnProcessorProps> = ({ isOpen, onClos
     onClose();
   };
 
+  // Step indicator
+  const steps = ["Search", "Select Items", "Done"];
+  const currentStepIdx = step === "search" ? 0 : step === "select" ? 1 : 2;
+
   return (
-    <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4 z-50 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col">
+    <div className="fixed inset-0 overlay-glass flex items-center justify-center p-4 z-50 overflow-y-auto">
+      <div className="card max-w-lg w-full max-h-[90vh] flex flex-col animate-slideUp">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="px-6 py-4 flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            <RotateCcw className="h-5 w-5 text-amber-600" />
-            <span className="font-extrabold text-slate-900 text-sm">Process Return</span>
+            <div className="p-2 bg-amber-50 rounded-lg">
+              <RotateCcw className="h-4 w-4 text-amber-600" />
+            </div>
+            <span className="font-bold text-zinc-900 text-sm">Process Return</span>
           </div>
-          <button onClick={handleClose} className="text-slate-400 hover:text-slate-600 p-1 rounded-full hover:bg-slate-100">
+          <button onClick={handleClose} className="text-zinc-400 hover:text-zinc-600 p-1.5 rounded-lg hover:bg-zinc-100 transition-colors">
             <X className="h-4 w-4" />
           </button>
         </div>
 
+        {/* Step Indicator */}
+        <div className="px-6 pb-4 flex space-x-2">
+          {steps.map((s, i) => (
+            <div key={s} className="flex items-center space-x-2 flex-1">
+              <div className={`h-1.5 rounded-full flex-1 transition-all ${i <= currentStepIdx ? "gradient-primary" : "bg-zinc-100"}`} />
+            </div>
+          ))}
+        </div>
+
         {/* Body */}
-        <div className="p-6 overflow-y-auto flex-1 space-y-4">
+        <div className="px-6 pb-6 overflow-y-auto flex-1 space-y-4">
           {error && (
-            <div className="p-3 bg-rose-50 text-rose-700 text-xs font-semibold rounded-2xl border border-rose-100 flex items-center space-x-1.5">
+            <div className="p-3 bg-red-50 text-red-600 text-xs font-medium rounded-xl flex items-center space-x-1.5 animate-fadeIn">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -195,46 +210,46 @@ export const ReturnProcessor: React.FC<ReturnProcessorProps> = ({ isOpen, onClos
           {/* Step 1: Search */}
           {step === "search" && (
             <div className="space-y-4">
-              <p className="text-xs text-slate-500 font-medium">Search by order number, customer name, or phone.</p>
+              <p className="text-xs text-zinc-500 font-medium">Search by order number, customer name, or phone.</p>
               <div className="flex space-x-2">
                 <div className="relative flex-1">
-                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
                   <input
                     type="text"
                     placeholder="e.g. HW-20260725-001 or Ahmed"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                    className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full pl-9 pr-4 py-2.5 input-clean text-xs font-medium text-zinc-900 placeholder:text-zinc-400"
                   />
                 </div>
                 <button
                   onClick={handleSearch}
                   disabled={loading}
-                  className="px-4 py-2 bg-slate-900 text-white rounded-2xl text-xs font-bold hover:bg-slate-800 disabled:opacity-50 transition-all"
+                  className="px-4 py-2 bg-zinc-900 text-white rounded-xl text-xs font-semibold hover:bg-zinc-800 disabled:opacity-50 transition-all"
                 >
                   {loading ? "..." : "Search"}
                 </button>
               </div>
 
               {searchResults.length > 0 && (
-                <div className="divide-y divide-slate-100 border border-slate-100 rounded-2xl overflow-hidden max-h-[300px] overflow-y-auto">
+                <div className="rounded-xl overflow-hidden max-h-[300px] overflow-y-auto" style={{ boxShadow: "0 1px 4px rgba(0,0,0,0.05)" }}>
                   {searchResults.map((order) => (
                     <button
                       key={order.id}
                       onClick={() => handleSelectOrder(order)}
-                      className="w-full p-3 text-left hover:bg-slate-50 transition-colors"
+                      className="w-full p-3.5 text-left hover:bg-zinc-50 transition-colors border-b border-zinc-50 last:border-0"
                     >
                       <div className="flex justify-between items-center">
                         <div>
-                          <div className="font-bold text-xs text-slate-900 font-mono">{order.orderNumber}</div>
-                          <div className="text-[11px] text-slate-500">
-                            {order.customerName} • {order.customerPhone}
+                          <div className="font-semibold text-xs text-zinc-900 font-mono">{order.orderNumber}</div>
+                          <div className="text-[11px] text-zinc-500">
+                            {order.customerName} · {order.customerPhone}
                           </div>
                         </div>
                         <div className="text-right">
-                          <div className="font-bold text-xs text-emerald-600 font-mono">{formatCurrency(order.totalAmount)}</div>
-                          <div className="text-[10px] text-slate-400">{order.items.length} items</div>
+                          <div className="font-semibold text-xs text-emerald-600 font-mono">{formatCurrency(order.totalAmount)}</div>
+                          <div className="text-[10px] text-zinc-400">{order.items.length} items</div>
                         </div>
                       </div>
                     </button>
@@ -243,7 +258,7 @@ export const ReturnProcessor: React.FC<ReturnProcessorProps> = ({ isOpen, onClos
               )}
 
               {searchResults.length === 0 && searchQuery && !loading && (
-                <div className="text-center text-xs text-slate-400 py-8">No orders found matching your search.</div>
+                <div className="text-center text-xs text-zinc-400 py-8">No orders found matching your search.</div>
               )}
             </div>
           )}
@@ -251,27 +266,27 @@ export const ReturnProcessor: React.FC<ReturnProcessorProps> = ({ isOpen, onClos
           {/* Step 2: Select Items */}
           {step === "select" && selectedOrder && (
             <div className="space-y-4">
-              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100">
-                <div className="text-xs font-bold text-slate-700">
-                  Order <span className="font-mono text-slate-900">{selectedOrder.orderNumber}</span>
+              <div className="p-3.5 bg-zinc-50 rounded-xl">
+                <div className="text-xs font-semibold text-zinc-700">
+                  Order <span className="font-mono text-zinc-900">{selectedOrder.orderNumber}</span>
                 </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
+                <div className="text-[11px] text-zinc-500 mt-0.5">
                   {selectedOrder.customerName} — {formatCurrency(selectedOrder.totalAmount)}
                 </div>
               </div>
 
-              <p className="text-xs text-slate-500 font-medium">Select items to return and set return quantities.</p>
+              <p className="text-xs text-zinc-500 font-medium">Select items to return and set return quantities.</p>
 
               <div className="space-y-2">
                 {returnItems.map((item, idx) => (
                   <div
                     key={item.orderItemId}
-                    className={`p-3 rounded-2xl border transition-all ${
-                      item.selected ? "border-amber-300 bg-amber-50/50" : "border-slate-100 bg-white"
+                    className={`p-3.5 rounded-xl transition-all ${
+                      item.selected ? "bg-amber-50/60" : "bg-zinc-50"
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <label className="flex items-center space-x-2 cursor-pointer flex-1">
+                      <label className="flex items-center space-x-2.5 cursor-pointer flex-1">
                         <input
                           type="checkbox"
                           checked={item.selected}
@@ -279,8 +294,8 @@ export const ReturnProcessor: React.FC<ReturnProcessorProps> = ({ isOpen, onClos
                           className="rounded accent-amber-600"
                         />
                         <div>
-                          <div className="text-xs font-bold text-slate-900">{item.productName}</div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-xs font-semibold text-zinc-900">{item.productName}</div>
+                          <div className="text-[11px] text-zinc-400">
                             {formatCurrency(item.unitPrice)} each — ordered {item.maxQty}
                           </div>
                         </div>
@@ -288,16 +303,16 @@ export const ReturnProcessor: React.FC<ReturnProcessorProps> = ({ isOpen, onClos
 
                       {item.selected && (
                         <div className="flex items-center space-x-2">
-                          <span className="text-[10px] text-slate-400 font-bold">Return:</span>
+                          <span className="text-[10px] text-zinc-400 font-semibold">Return:</span>
                           <input
                             type="number"
                             min={1}
                             max={item.maxQty}
                             value={item.returnQuantity}
                             onChange={(e) => updateReturnQty(idx, parseInt(e.target.value) || 0)}
-                            className="w-14 text-center text-xs p-1.5 border border-amber-200 rounded-lg font-mono font-bold bg-white focus:outline-none"
+                            className="w-14 text-center text-xs p-1.5 rounded-lg font-mono font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-amber-300"
                           />
-                          <span className="text-[10px] text-slate-400">/ {item.maxQty}</span>
+                          <span className="text-[10px] text-zinc-400">/ {item.maxQty}</span>
                         </div>
                       )}
                     </div>
@@ -306,30 +321,30 @@ export const ReturnProcessor: React.FC<ReturnProcessorProps> = ({ isOpen, onClos
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 block">Return Reason *</label>
+                <label className="text-xs font-semibold text-zinc-600 block">Return Reason *</label>
                 <textarea
                   placeholder="e.g. Damaged goods, wrong item, customer changed mind"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   rows={2}
-                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-2xl font-medium text-slate-900 focus:outline-none resize-none"
+                  className="w-full text-xs p-2.5 input-clean font-medium text-zinc-900 resize-none"
                 />
               </div>
 
               {selectedReturnItems.length > 0 && (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl space-y-1">
-                  <div className="text-xs font-bold text-amber-950">Refund Summary</div>
+                <div className="p-3.5 bg-amber-50 rounded-xl space-y-1.5 animate-fadeIn">
+                  <div className="text-xs font-bold text-amber-900">Refund Summary</div>
                   {selectedReturnItems.map((item) => (
                     <div key={item.orderItemId} className="flex justify-between text-[11px] text-amber-800">
                       <span>{item.returnQuantity}× {item.productName}</span>
-                      <span className="font-mono font-bold">{formatCurrency(item.unitPrice * item.returnQuantity)}</span>
+                      <span className="font-mono font-semibold">{formatCurrency(item.unitPrice * item.returnQuantity)}</span>
                     </div>
                   ))}
-                  <div className="flex justify-between text-xs font-extrabold text-amber-950 border-t border-amber-200 pt-1 mt-1">
+                  <div className="flex justify-between text-xs font-bold text-amber-900 border-t border-amber-200 pt-1.5 mt-1">
                     <span>Total Refund:</span>
                     <span className="font-mono">{formatCurrency(totalRefund)}</span>
                   </div>
-                  <div className="text-[10px] text-amber-700 flex items-center space-x-1 mt-1">
+                  <div className="text-[10px] text-amber-600 flex items-center space-x-1 mt-1">
                     <Package className="h-3 w-3" />
                     <span>Stock will be restored for {selectedReturnItems.length} item(s)</span>
                   </div>
@@ -339,17 +354,17 @@ export const ReturnProcessor: React.FC<ReturnProcessorProps> = ({ isOpen, onClos
               <div className="flex space-x-3 pt-2">
                 <button
                   onClick={() => { setStep("search"); setSelectedOrder(null); }}
-                  className="px-4 py-2.5 bg-slate-100 text-slate-700 rounded-2xl text-xs font-bold hover:bg-slate-200"
+                  className="px-4 py-2.5 bg-zinc-100 text-zinc-700 rounded-xl text-xs font-semibold hover:bg-zinc-200 transition-colors"
                 >
                   Back
                 </button>
                 <button
                   onClick={handleConfirmReturn}
                   disabled={loading || selectedReturnItems.length === 0}
-                  className={`flex-1 py-2.5 rounded-2xl text-xs font-bold text-white transition-all ${
+                  className={`flex-1 py-2.5 rounded-xl text-xs font-semibold text-white transition-all ${
                     loading || selectedReturnItems.length === 0
-                      ? "bg-slate-200 text-slate-400 cursor-not-allowed"
-                      : "bg-amber-600 hover:bg-amber-700 shadow-md shadow-amber-600/20"
+                      ? "bg-zinc-200 text-zinc-400 cursor-not-allowed"
+                      : "bg-amber-500 hover:bg-amber-600 shadow-md active:scale-[0.98]"
                   }`}
                 >
                   {loading ? "Processing..." : `Process Return (${formatCurrency(totalRefund)})`}
@@ -360,17 +375,17 @@ export const ReturnProcessor: React.FC<ReturnProcessorProps> = ({ isOpen, onClos
 
           {/* Step 3: Done */}
           {step === "done" && (
-            <div className="text-center space-y-4 py-6">
+            <div className="text-center space-y-4 py-8 animate-fadeIn">
               <div className="inline-flex items-center justify-center bg-emerald-50 p-4 rounded-full">
                 <CheckCircle className="h-8 w-8 text-emerald-600" />
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900">Return Processed</h3>
-                <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">{resultMessage}</p>
+                <h3 className="text-sm font-bold text-zinc-900">Return Processed</h3>
+                <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">{resultMessage}</p>
               </div>
               <button
                 onClick={handleClose}
-                className="px-6 py-2.5 bg-slate-900 text-white rounded-2xl text-xs font-bold hover:bg-slate-800"
+                className="px-6 py-2.5 bg-zinc-900 text-white rounded-xl text-xs font-semibold hover:bg-zinc-800 transition-colors"
               >
                 Done
               </button>

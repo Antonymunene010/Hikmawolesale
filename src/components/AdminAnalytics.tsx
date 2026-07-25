@@ -68,149 +68,108 @@ export const AdminAnalytics: React.FC = () => {
     }
   };
 
+  const statCards = stats
+    ? [
+        { label: "Total Sales Revenue", value: formatCurrency(stats.totalRevenue), sub: `${stats.totalOrdersCount} Total Orders`, icon: TrendingUp, iconColor: "text-emerald-600", iconBg: "bg-emerald-50" },
+        { label: "Cash Payments", value: formatCurrency(stats.cashRevenue), sub: "Counter Cash", icon: DollarSign, iconColor: "text-emerald-600", iconBg: "bg-emerald-50" },
+        { label: "M-Pesa STK Revenue", value: formatCurrency(stats.mpesaRevenue), sub: "Daraja Settlements", icon: Smartphone, iconColor: "text-purple-600", iconBg: "bg-purple-50", valueColor: "text-purple-700" },
+        { label: "Credit Sales", value: formatCurrency(stats.creditRevenue), sub: "Customer Credit", icon: CreditCard, iconColor: "text-amber-600", iconBg: "bg-amber-50", valueColor: "text-amber-600" },
+      ]
+    : [];
+
+  const revenueBreakdown = stats
+    ? [
+        { label: "Cash", pct: stats.totalRevenue ? Math.round((stats.cashRevenue / stats.totalRevenue) * 100) : 0, color: "from-emerald-500 to-emerald-400" },
+        { label: "M-Pesa STK Push", pct: stats.totalRevenue ? Math.round((stats.mpesaRevenue / stats.totalRevenue) * 100) : 0, color: "from-purple-600 to-purple-400" },
+        { label: "Customer Credit", pct: stats.totalRevenue ? Math.round((stats.creditRevenue / stats.totalRevenue) * 100) : 0, color: "from-amber-500 to-amber-400" },
+      ]
+    : [];
+
   return (
     <div className="max-w-7xl mx-auto p-4 space-y-6">
       {/* Header Banner */}
-      <div className="bg-white p-5 rounded-3xl border border-slate-100 soft-shadow flex justify-between items-center">
+      <div className="card p-5 flex justify-between items-center animate-fadeIn">
         <div className="flex items-center space-x-3.5">
-          <div className="bg-slate-900 text-emerald-400 p-3 rounded-2xl shadow-sm">
+          <div className="gradient-primary text-white p-3 rounded-xl shadow-sm">
             <BarChart3 className="h-6 w-6" />
           </div>
           <div>
-            <h2 className="text-base font-extrabold text-slate-900">Executive Analytics</h2>
-            <p className="text-xs text-slate-400 font-medium">Sales Channels, Revenue & Operational Metrics</p>
+            <h2 className="text-base font-bold text-zinc-900">Analytics Overview</h2>
+            <p className="text-xs text-zinc-400 font-medium">Sales, Revenue & Operations</p>
           </div>
         </div>
       </div>
 
       {loading || !stats ? (
-        <div className="py-12 text-center text-slate-400 font-medium text-sm">Loading analytics...</div>
+        <div className="py-12 text-center text-zinc-400 font-medium text-sm">Loading analytics...</div>
       ) : (
         <div className="space-y-6">
           {/* Key Stat Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            <div className="bg-white p-5 rounded-3xl border border-slate-100 soft-shadow space-y-2">
-              <div className="flex items-center justify-between text-slate-400">
-                <span className="text-[10px] font-bold uppercase tracking-wider">Total Sales Revenue</span>
-                <TrendingUp className="h-4 w-4 text-emerald-600" />
-              </div>
-              <div className="text-2xl font-black text-slate-900 font-mono">
-                {formatCurrency(stats.totalRevenue)}
-              </div>
-              <div className="text-xs text-slate-400 font-medium">{stats.totalOrdersCount} Total Orders</div>
-            </div>
-
-            <div className="bg-white p-5 rounded-3xl border border-slate-100 soft-shadow space-y-2">
-              <div className="flex items-center justify-between text-slate-400">
-                <span className="text-[10px] font-bold uppercase tracking-wider">Cash Payments</span>
-                <DollarSign className="h-4 w-4 text-emerald-600" />
-              </div>
-              <div className="text-2xl font-black text-emerald-600 font-mono">
-                {formatCurrency(stats.cashRevenue)}
-              </div>
-              <div className="text-xs text-slate-400 font-medium">Counter Cash</div>
-            </div>
-
-            <div className="bg-white p-5 rounded-3xl border border-slate-100 soft-shadow space-y-2">
-              <div className="flex items-center justify-between text-slate-400">
-                <span className="text-[10px] font-bold uppercase tracking-wider">M-Pesa STK Revenue</span>
-                <Smartphone className="h-4 w-4 text-purple-600" />
-              </div>
-              <div className="text-2xl font-black text-purple-700 font-mono">
-                {formatCurrency(stats.mpesaRevenue)}
-              </div>
-              <div className="text-xs text-slate-400 font-medium">Direct Daraja Settlements</div>
-            </div>
-
-            <div className="bg-white p-5 rounded-3xl border border-slate-100 soft-shadow space-y-2">
-              <div className="flex items-center justify-between text-slate-400">
-                <span className="text-[10px] font-bold uppercase tracking-wider">Credit Sales</span>
-                <CreditCard className="h-4 w-4 text-amber-600" />
-              </div>
-              <div className="text-2xl font-black text-amber-600 font-mono">
-                {formatCurrency(stats.creditRevenue)}
-              </div>
-              <div className="text-xs text-slate-400 font-medium">Customer Credit Balance</div>
-            </div>
+            {statCards.map((card, idx) => {
+              const Icon = card.icon;
+              return (
+                <div key={card.label} className={`card card-hover p-5 space-y-3 animate-fadeIn delay-${idx + 1}`}>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">{card.label}</span>
+                    <div className={`p-2 rounded-lg ${card.iconBg}`}>
+                      <Icon className={`h-4 w-4 ${card.iconColor}`} />
+                    </div>
+                  </div>
+                  <div className={`text-2xl font-extrabold font-mono ${card.valueColor || "text-zinc-900"}`}>
+                    {card.value}
+                  </div>
+                  <div className="text-xs text-zinc-400 font-medium">{card.sub}</div>
+                </div>
+              );
+            })}
           </div>
 
-          {/* Revenue Method Progress Breakdown */}
+          {/* Revenue Breakdown & Operational Highlights */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-white p-6 rounded-3xl border border-slate-100 soft-shadow space-y-4">
-              <h3 className="font-extrabold text-sm text-slate-900 border-b border-slate-100 pb-3">
-                Revenue Payment Method Breakdown
+            <div className="card p-6 space-y-5 animate-fadeIn delay-5">
+              <h3 className="font-bold text-sm text-zinc-900 pb-3 border-b border-zinc-100">
+                Revenue by Payment Method
               </h3>
 
-              <div className="space-y-4">
-                <div>
-                  <div className="flex justify-between text-xs font-bold text-slate-700 mb-1.5">
-                    <span>Cash</span>
-                    <span className="font-mono">
-                      {stats.totalRevenue ? Math.round((stats.cashRevenue / stats.totalRevenue) * 100) : 0}%
-                    </span>
+              <div className="space-y-5">
+                {revenueBreakdown.map((item) => (
+                  <div key={item.label}>
+                    <div className="flex justify-between text-xs font-semibold text-zinc-700 mb-2">
+                      <span>{item.label}</span>
+                      <span className="font-mono">{item.pct}%</span>
+                    </div>
+                    <div className="w-full bg-zinc-100 h-3 rounded-full overflow-hidden">
+                      <div
+                        className={`bg-gradient-to-r ${item.color} h-full rounded-full transition-all duration-700`}
+                        style={{ width: `${item.pct}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                    <div
-                      className="bg-emerald-600 h-full rounded-full transition-all duration-500"
-                      style={{
-                        width: `${stats.totalRevenue ? (stats.cashRevenue / stats.totalRevenue) * 100 : 0}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-xs font-bold text-slate-700 mb-1.5">
-                    <span>M-Pesa STK Push</span>
-                    <span className="font-mono">
-                      {stats.totalRevenue ? Math.round((stats.mpesaRevenue / stats.totalRevenue) * 100) : 0}%
-                    </span>
-                  </div>
-                  <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                    <div
-                      className="bg-purple-600 h-full rounded-full transition-all duration-500"
-                      style={{
-                        width: `${stats.totalRevenue ? (stats.mpesaRevenue / stats.totalRevenue) * 100 : 0}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-xs font-bold text-slate-700 mb-1.5">
-                    <span>Customer Credit</span>
-                    <span className="font-mono">
-                      {stats.totalRevenue ? Math.round((stats.creditRevenue / stats.totalRevenue) * 100) : 0}%
-                    </span>
-                  </div>
-                  <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                    <div
-                      className="bg-amber-600 h-full rounded-full transition-all duration-500"
-                      style={{
-                        width: `${stats.totalRevenue ? (stats.creditRevenue / stats.totalRevenue) * 100 : 0}%`,
-                      }}
-                    />
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
 
-            <div className="bg-white p-6 rounded-3xl border border-slate-100 soft-shadow space-y-4">
-              <h3 className="font-extrabold text-sm text-slate-900 border-b border-slate-100 pb-3">
+            <div className="card p-6 space-y-5 animate-fadeIn delay-5">
+              <h3 className="font-bold text-sm text-zinc-900 pb-3 border-b border-zinc-100">
                 Operational Highlights
               </h3>
 
               <div className="grid grid-cols-2 gap-4">
-                <div className="p-4 bg-slate-50 rounded-2xl text-center space-y-1">
-                  <Users className="h-5 w-5 text-slate-500 mx-auto" />
-                  <div className="text-xl font-black text-slate-900 font-mono">{stats.totalCustomersCount}</div>
-                  <div className="text-xs text-slate-400 font-bold">Active Customers</div>
+                <div className="p-5 bg-zinc-50 rounded-xl text-center space-y-2">
+                  <div className="inline-flex p-2.5 bg-blue-50 rounded-lg">
+                    <Users className="h-5 w-5 text-blue-600" />
+                  </div>
+                  <div className="text-xl font-extrabold text-zinc-900 font-mono">{stats.totalCustomersCount}</div>
+                  <div className="text-xs text-zinc-400 font-semibold">Active Customers</div>
                 </div>
 
-                <div className="p-4 bg-rose-50/70 border border-rose-100/80 rounded-2xl text-center space-y-1">
-                  <AlertTriangle className="h-5 w-5 text-rose-600 mx-auto" />
-                  <div className="text-xl font-black text-rose-700 font-mono">{stats.lowStockCount}</div>
-                  <div className="text-xs text-rose-700 font-bold">Low Stock Alerts</div>
+                <div className="p-5 bg-red-50/60 rounded-xl text-center space-y-2">
+                  <div className="inline-flex p-2.5 bg-red-100 rounded-lg">
+                    <AlertTriangle className="h-5 w-5 text-red-600" />
+                  </div>
+                  <div className="text-xl font-extrabold text-red-600 font-mono">{stats.lowStockCount}</div>
+                  <div className="text-xs text-red-600 font-semibold">Low Stock Alerts</div>
                 </div>
               </div>
             </div>
