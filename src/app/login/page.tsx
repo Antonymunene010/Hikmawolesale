@@ -70,7 +70,7 @@ export default function LoginPage() {
             <input
               type="email"
               required
-              placeholder="staff@hikma.com"
+              placeholder="Enter email address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full px-4 py-3 input-clean text-sm font-medium text-zinc-900 placeholder:text-zinc-400"
@@ -83,7 +83,7 @@ export default function LoginPage() {
               <input
                 type={showPassword ? "text" : "password"}
                 required
-                placeholder="••••••••"
+                placeholder="Enter password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full px-4 py-3 pr-12 input-clean text-sm font-medium text-zinc-900 placeholder:text-zinc-400"
