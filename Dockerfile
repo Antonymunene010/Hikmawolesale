@@ -18,10 +18,7 @@ COPY . .
 
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
-ENV DATABASE_URL="file:./dev.db"
 
-RUN npx prisma db push
-RUN npx tsx prisma/seed.ts
 RUN npm run build
 
 # Production Runner
@@ -41,4 +38,5 @@ COPY --from=builder /app/package.json ./package.json
 
 EXPOSE 3000
 
-CMD ["npm", "start"]
+CMD ["sh", "-c", "npx prisma db push && npx tsx prisma/seed.ts && npm start"]
+
