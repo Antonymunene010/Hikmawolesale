@@ -265,6 +265,44 @@ async function main() {
         { productId: dbProducts[9].id, productName: dbProducts[9].name, unit: dbProducts[9].unit, quantity: 1, unitPrice: dbProducts[9].sellingPrice, totalPrice: 2050 },
       ],
     },
+    {
+      orderNumber: "HW-20260725-1007",
+      customerId: dbCustomers[4].id,
+      customerName: dbCustomers[4].name,
+      customerPhone: dbCustomers[4].phone,
+      createdById: counter2.id,
+      assignedDeliveryId: delivery1.id,
+      status: OrderStatus.DELIVERED,
+      paymentStatus: PaymentStatus.PAID,
+      paymentMethod: PaymentMethod.MPESA,
+      orderType: OrderType.WALK_IN,
+      totalAmount: 30650,
+      amountPaid: 30650,
+      notes: "Shela Mini Mart weekly dairy and butter restock.",
+      items: [
+        { productId: dbProducts[8].id, productName: dbProducts[8].name, unit: dbProducts[8].unit, quantity: 10, unitPrice: dbProducts[8].sellingPrice, totalPrice: 18500 },
+        { productId: dbProducts[11].id, productName: dbProducts[11].name, unit: dbProducts[11].unit, quantity: 3, unitPrice: dbProducts[11].sellingPrice, totalPrice: 12150 },
+      ],
+    },
+    {
+      orderNumber: "HW-20260725-1008",
+      customerId: dbCustomers[6].id,
+      customerName: dbCustomers[6].name,
+      customerPhone: dbCustomers[6].phone,
+      createdById: counter2.id,
+      assignedDeliveryId: delivery2.id,
+      status: OrderStatus.PACKED,
+      paymentStatus: PaymentStatus.PARTIAL,
+      paymentMethod: PaymentMethod.SPLIT,
+      orderType: OrderType.PHONE,
+      totalAmount: 48500,
+      amountPaid: 20000,
+      notes: "Matondoni Traders order. KES 20,000 M-Pesa deposit, balance KES 28,500 on credit.",
+      items: [
+        { productId: dbProducts[0].id, productName: dbProducts[0].name, unit: dbProducts[0].unit, quantity: 5, unitPrice: dbProducts[0].sellingPrice, totalPrice: 33500 },
+        { productId: dbProducts[2].id, productName: dbProducts[2].name, unit: dbProducts[2].unit, quantity: 4, unitPrice: dbProducts[2].sellingPrice, totalPrice: 15000 },
+      ],
+    },
   ];
 
   for (const oData of ordersList) {
@@ -280,6 +318,22 @@ async function main() {
           },
         },
       });
+
+      // Add payment record if paid
+      if (orderInfo.amountPaid > 0) {
+        await prisma.payment.create({
+          data: {
+            orderId: createdOrder.id,
+            customerId: orderInfo.customerId || dbCustomers[0].id,
+            createdById: orderInfo.createdById,
+            amount: orderInfo.amountPaid,
+            method: orderInfo.paymentMethod === PaymentMethod.SPLIT ? PaymentMethod.MPESA : orderInfo.paymentMethod,
+            mpesaReceiptNumber: orderInfo.paymentMethod === PaymentMethod.MPESA || orderInfo.paymentMethod === PaymentMethod.SPLIT ? `QK77${Math.floor(100000 + Math.random() * 900000)}` : null,
+            status: "COMPLETED",
+            notes: `Payment for Order #${createdOrder.orderNumber}`,
+          },
+        });
+      }
 
       // Add delivery log if assigned
       if (orderInfo.assignedDeliveryId) {
@@ -314,20 +368,136 @@ async function main() {
     }
   }
 
-  // 5. Audit Logs
+  // 5. Seed Sales Returns & Refunds
+  const createdOrdersMap = await prisma.order.findMany({
+    include: { items: true },
+  });
+
+  const order1001 = createdOrdersMap.find((o) => o.orderNumber === "HW-20260725-1001");
+  if (order1001) {
+    const wheatFlourItem = order1001.items.find((i) => i.productName.includes("Raha Premium Wheat"));
+    if (wheatFlourItem) {
+      const existingReturn = await prisma.return.findFirst({ where: { orderId: order1001.id } });
+      if (!existingReturn) {
+        const refundAmt = wheatFlourItem.unitPrice * 2; // KES 4,360
+        const ret1 = await prisma.return.create({
+          data: {
+            orderId: order1001.id,
+            processedById: counter2.id,
+            reason: "2 cartons damaged by salt water splash during boat transit to Shela",
+            totalRefund: refundAmt,
+            status: "COMPLETED",
+            items: {
+              create: [
+                {
+                  orderItemId: wheatFlourItem.id,
+                  productId: wheatFlourItem.productId,
+                  productName: wheatFlourItem.productName,
+                  quantity: 2,
+                  unitPrice: wheatFlourItem.unitPrice,
+                  refundAmount: refundAmt,
+                },
+              ],
+            },
+          },
+        });
+
+        if (order1001.customerId) {
+          await prisma.creditLedger.create({
+            data: {
+              customerId: order1001.customerId,
+              orderId: order1001.id,
+              type: LedgerType.REFUND,
+              amount: ret1.totalRefund,
+              runningBalance: 28140,
+              description: `Sales Refund credit adjustment for damaged items on Order #${order1001.orderNumber}`,
+            },
+          });
+        }
+      }
+    }
+  }
+
+  const order1004 = createdOrdersMap.find((o) => o.orderNumber === "HW-20260725-1004");
+  if (order1004) {
+    const teaItem = order1004.items.find((i) => i.productName.includes("Ketepa Tea"));
+    if (teaItem) {
+      const existingReturn = await prisma.return.findFirst({ where: { orderId: order1004.id } });
+      if (!existingReturn) {
+        const refundAmt = teaItem.unitPrice * 1; // KES 4,600
+        await prisma.return.create({
+          data: {
+            orderId: order1004.id,
+            processedById: counter1.id,
+            reason: "Walk-in customer returned unopened Ketepa Tea 10kg Box for cash refund",
+            totalRefund: refundAmt,
+            status: "COMPLETED",
+            items: {
+              create: [
+                {
+                  orderItemId: teaItem.id,
+                  productId: teaItem.productId,
+                  productName: teaItem.productName,
+                  quantity: 1,
+                  unitPrice: teaItem.unitPrice,
+                  refundAmount: refundAmt,
+                },
+              ],
+            },
+          },
+        });
+      }
+    }
+  }
+
+  const order1006 = createdOrdersMap.find((o) => o.orderNumber === "HW-20260725-1006");
+  if (order1006) {
+    const oilItem = order1006.items.find((i) => i.productName.includes("Fresh Fri Cooking Oil"));
+    if (oilItem) {
+      const existingReturn = await prisma.return.findFirst({ where: { orderId: order1006.id } });
+      if (!existingReturn) {
+        const refundAmt = oilItem.unitPrice * 1; // KES 4,450
+        await prisma.return.create({
+          data: {
+            orderId: order1006.id,
+            processedById: admin.id,
+            reason: "1 Jerrican leaking seal reported on delivery to Mpeketoni",
+            totalRefund: refundAmt,
+            status: "COMPLETED",
+            items: {
+              create: [
+                {
+                  orderItemId: oilItem.id,
+                  productId: oilItem.productId,
+                  productName: oilItem.productName,
+                  quantity: 1,
+                  unitPrice: oilItem.unitPrice,
+                  refundAmount: refundAmt,
+                },
+              ],
+            },
+          },
+        });
+      }
+    }
+  }
+
+  // 6. Audit Logs
   const auditLogsData = [
     { userId: admin.id, userName: admin.name, userRole: admin.role, action: "CUSTOMER_REGISTERED", details: "Registered customer 'Amu Supermarket' (0766443322) with initial credit limit KES 300,000" },
     { userId: admin.id, userName: admin.name, userRole: admin.role, action: "CREDIT_LIMIT_UPDATED", details: "Updated credit limit for 'Ali Retail Store' from KES 100,000 to KES 150,000" },
     { userId: counter1.id, userName: counter1.name, userRole: counter1.role, action: "CUSTOMER_REGISTERED", details: "Registered customer 'Mpeketoni Wholesale Kiosk' (0777778888) with initial credit limit KES 0" },
     { userId: counter1.id, userName: counter1.name, userRole: counter1.role, action: "STOCK_ADJUSTED", details: "Adjusted stock for 'Kabras Sugar 50kg Bag' (+50 units). New stock: 140" },
-    { userId: counter2.id, userName: counter2.name, userRole: counter2.role, action: "RETURN_PROCESSED", details: "Processed return on Order #HW-20260725-009 for KES 4,600 refund. Reason: 'Damaged packaging'" },
+    { userId: counter2.id, userName: counter2.name, userRole: counter2.role, action: "RETURN_PROCESSED", details: "Processed sales refund on Order #HW-20260725-1001 for KES 4,360 (Raha Wheat Flour 2 cartons). Reason: 'Transit splash damage'" },
+    { userId: counter1.id, userName: counter1.name, userRole: counter1.role, action: "RETURN_PROCESSED", details: "Processed cash return on Order #HW-20260725-1004 for KES 4,600 (Ketepa Tea 1 box). Reason: 'Customer cash refund'" },
+    { userId: admin.id, userName: admin.name, userRole: admin.role, action: "RETURN_PROCESSED", details: "Approved refund on Order #HW-20260725-1006 for KES 4,450 (Fresh Fri Oil 1 jerrican). Reason: 'Leaking seal'" },
   ];
 
   for (const log of auditLogsData) {
     await prisma.auditLog.create({ data: log });
   }
 
-  console.log("🎉 PostgreSQL database successfully seeded with live wholesale data!");
+  console.log("🎉 PostgreSQL database successfully seeded with live wholesale data & sales refunds!");
 }
 
 main()
@@ -338,3 +508,4 @@ main()
   .finally(async () => {
     await prisma.$disconnect();
   });
+
