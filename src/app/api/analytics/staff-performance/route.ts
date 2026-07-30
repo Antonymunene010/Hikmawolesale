@@ -47,41 +47,49 @@ export async function GET(req: Request) {
       },
     });
 
-    const staffPerformance = users.map((staff) => {
-      const staffOrders = orders.filter((o) => o.createdById === staff.id);
-      const totalSales = staffOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+    const staffPerformance = users
+      .map((staff) => {
+        const staffOrders = orders.filter((o) => o.createdById === staff.id);
+        const totalSales = staffOrders.reduce((sum, o) => sum + o.totalAmount, 0);
 
-      const cashSales = staffOrders
-        .filter((o) => o.paymentMethod === "CASH")
-        .reduce((sum, o) => sum + o.totalAmount, 0);
+        const cashSales = staffOrders
+          .filter((o) => o.paymentMethod === "CASH")
+          .reduce((sum, o) => sum + o.totalAmount, 0);
 
-      const mpesaSales = staffOrders
-        .filter((o) => o.paymentMethod === "MPESA")
-        .reduce((sum, o) => sum + o.totalAmount, 0);
+        const mpesaSales = staffOrders
+          .filter((o) => o.paymentMethod === "MPESA")
+          .reduce((sum, o) => sum + o.totalAmount, 0);
 
-      const splitCash = staffOrders
-        .filter((o) => o.paymentMethod === "SPLIT")
-        .reduce((sum, o) => sum + o.amountPaid, 0);
+        const splitCash = staffOrders
+          .filter((o) => o.paymentMethod === "SPLIT")
+          .reduce((sum, o) => sum + o.amountPaid, 0);
 
-      const creditIssued = staffOrders
-        .filter((o) => o.paymentMethod === "CREDIT" || o.paymentMethod === "SPLIT")
-        .reduce((sum, o) => sum + Math.max(0, o.totalAmount - o.amountPaid), 0);
+        const creditIssued = staffOrders
+          .filter((o) => o.paymentMethod === "CREDIT" || o.paymentMethod === "SPLIT")
+          .reduce((sum, o) => sum + Math.max(0, o.totalAmount - o.amountPaid), 0);
 
-      const lastOrder = staffOrders.length > 0 ? staffOrders[staffOrders.length - 1].createdAt : null;
+        const lastOrder = staffOrders.length > 0 ? staffOrders[staffOrders.length - 1].createdAt : null;
 
-      return {
-        staffId: staff.id,
-        staffName: staff.name,
-        staffEmail: staff.email,
-        staffRole: staff.role,
-        ordersCount: staffOrders.length,
-        totalSales,
-        totalCashCollected: cashSales + splitCash,
-        totalMpesaCollected: mpesaSales,
-        totalCreditIssued: creditIssued,
-        lastOrderAt: lastOrder,
-      };
-    });
+        return {
+          staffId: staff.id,
+          staffName: staff.name,
+          staffEmail: staff.email,
+          staffRole: staff.role,
+          ordersCount: staffOrders.length,
+          totalSales,
+          totalCashCollected: cashSales + splitCash,
+          totalMpesaCollected: mpesaSales,
+          totalCreditIssued: creditIssued,
+          lastOrderAt: lastOrder,
+        };
+      })
+      .filter((staff) => {
+        // Exclude storekeepers and riders who don't have counter sales counter
+        if (staff.staffRole === "STOREKEEPER" || staff.staffRole === "RIDER" || staff.staffRole === "DRIVER") {
+          return staff.ordersCount > 0;
+        }
+        return true;
+      });
 
     return NextResponse.json({ staffPerformance });
   } catch (error) {
