@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { TrendingUp, DollarSign, Smartphone, CreditCard, AlertTriangle, History, User, ShoppingCart, Package, ArrowRight, RefreshCw, Receipt, Clock, CheckCircle, Store } from "lucide-react";
+import { TrendingUp, DollarSign, Smartphone, CreditCard, AlertTriangle, History, User, ShoppingCart, Package, ArrowRight, RefreshCw, Receipt, Clock, CheckCircle, Store, Truck, RotateCcw } from "lucide-react";
 
 interface Stats {
   totalRevenue: number;
@@ -254,13 +254,29 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
           <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-2">
             Quick Actions Shortcuts
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
             <button
               onClick={() => onNavigate?.("pos")}
               className="p-2.5 bg-zinc-50 hover:bg-emerald-50 text-zinc-800 hover:text-emerald-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100/80"
             >
               <ShoppingCart className="h-4 w-4 text-emerald-600" />
               <span>Launch POS</span>
+            </button>
+
+            <button
+              onClick={() => onNavigate?.("delivery")}
+              className="p-2.5 bg-zinc-50 hover:bg-purple-50 text-zinc-800 hover:text-purple-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100/80"
+            >
+              <Truck className="h-4 w-4 text-purple-600" />
+              <span>Riders / Delivery</span>
+            </button>
+
+            <button
+              onClick={() => onNavigate?.("refunds")}
+              className="p-2.5 bg-zinc-50 hover:bg-rose-50 text-zinc-800 hover:text-rose-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100/80"
+            >
+              <RotateCcw className="h-4 w-4 text-rose-600" />
+              <span>Sales Refunds</span>
             </button>
 
             <button
@@ -281,18 +297,10 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
 
             <button
               onClick={() => onNavigate?.("transactions")}
-              className="p-2.5 bg-zinc-50 hover:bg-purple-50 text-zinc-800 hover:text-purple-700 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100/80"
-            >
-              <Receipt className="h-4 w-4 text-purple-600" />
-              <span>Transactions</span>
-            </button>
-
-            <button
-              onClick={() => onNavigate?.("store")}
               className="p-2.5 bg-zinc-50 hover:bg-zinc-100 text-zinc-800 rounded-xl font-semibold text-xs transition-all flex items-center space-x-2 border border-zinc-100/80"
             >
-              <Store className="h-4 w-4 text-zinc-600" />
-              <span>Store Queue</span>
+              <Receipt className="h-4 w-4 text-zinc-600" />
+              <span>Transactions</span>
             </button>
           </div>
         </div>

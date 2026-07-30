@@ -11,6 +11,7 @@ import { AdminProducts } from "./AdminProducts";
 import { AdminAnalytics } from "./AdminAnalytics";
 import { TransactionHistory } from "./TransactionHistory";
 import { StaffManagement } from "./StaffManagement";
+import { SalesRefundsManagement } from "./SalesRefundsManagement";
 
 interface MainDashboardProps {
   user: {
@@ -63,6 +64,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({ user }) => {
           {activeTab === "credit" && <CreditManagement />}
           {activeTab === "inventory" && <AdminProducts />}
           {activeTab === "staff" && <StaffManagement />}
+          {activeTab === "refunds" && <SalesRefundsManagement />}
           {activeTab === "overview" && <AdminAnalytics onNavigate={(tab) => setActiveTab(tab)} />}
           {activeTab === "transactions" && <TransactionHistory userId={user.id} userRole={user.role} />}
         </main>

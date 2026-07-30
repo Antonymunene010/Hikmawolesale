@@ -38,7 +38,7 @@ interface ReturnSelection {
 interface ReturnProcessorProps {
   isOpen: boolean;
   onClose: () => void;
-  onComplete: () => void;
+  onComplete?: () => void;
 }
 
 export const ReturnProcessor: React.FC<ReturnProcessorProps> = ({ isOpen, onClose, onComplete }) => {
@@ -167,7 +167,7 @@ export const ReturnProcessor: React.FC<ReturnProcessorProps> = ({ isOpen, onClos
     setReason("");
     setError(null);
     setResultMessage("");
-    if (step === "done") onComplete();
+    if (step === "done" && onComplete) onComplete();
     onClose();
   };
 

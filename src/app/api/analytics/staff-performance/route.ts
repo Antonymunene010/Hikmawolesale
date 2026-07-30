@@ -84,8 +84,8 @@ export async function GET(req: Request) {
         };
       })
       .filter((staff) => {
-        // Exclude storekeepers and riders who don't have counter sales counter
-        if (staff.staffRole === "STOREKEEPER" || staff.staffRole === "RIDER" || staff.staffRole === "DRIVER") {
+        // Exclude store and delivery staff who don't have counter sales orders
+        if (staff.staffRole === "STORE" || staff.staffRole === "DELIVERY") {
           return staff.ordersCount > 0;
         }
         return true;

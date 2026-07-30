@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useRouter } from "next/navigation";
-import { Store, ShoppingCart, Warehouse, Truck, Users, Package, BarChart3, LogOut, Receipt, ShieldCheck, LayoutDashboard, X } from "lucide-react";
+import { Store, ShoppingCart, Warehouse, Truck, Users, Package, BarChart3, LogOut, Receipt, ShieldCheck, LayoutDashboard, RotateCcw, X } from "lucide-react";
 
 interface SidebarProps {
   user: {
@@ -35,7 +35,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: "overview", label: user.role === "ADMIN" ? "Command Center" : "Overview", icon: LayoutDashboard, roles: ["ADMIN"] },
     { id: "pos", label: "Counter POS", icon: ShoppingCart, roles: ["ADMIN", "COUNTER"] },
     { id: "store", label: "Store Queue", icon: Warehouse, roles: ["ADMIN", "STORE"] },
-    { id: "delivery", label: "Deliveries", icon: Truck, roles: ["ADMIN", "COUNTER", "STORE", "DELIVERY"] },
+    { id: "delivery", label: "Riders & Deliveries", icon: Truck, roles: ["ADMIN", "COUNTER", "STORE", "DELIVERY"] },
+    { id: "refunds", label: "Sales Refunds", icon: RotateCcw, roles: ["ADMIN"] },
     { id: "credit", label: "Credit Accounts", icon: Users, roles: ["ADMIN", "COUNTER"] },
     { id: "transactions", label: "Transactions", icon: Receipt, roles: ["ADMIN", "COUNTER"] },
     { id: "inventory", label: "Inventory", icon: Package, roles: ["ADMIN", "STORE"] },
