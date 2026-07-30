@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { Package, Clock, CheckCircle2, Warehouse, RefreshCw, Printer } from "lucide-react";
+import { Package, Clock, CheckCircle2, Warehouse, RefreshCw, Printer, X } from "lucide-react";
+import { ThermalReceipt } from "./ThermalReceipt";
 
 interface Order {
   id: string;
@@ -14,6 +15,7 @@ interface Order {
   paymentMethod: string;
   orderType: string;
   totalAmount: number;
+  amountPaid?: number;
   createdAt: string;
   items: Array<{
     id: string;
@@ -31,6 +33,7 @@ export const StoreQueue: React.FC = () => {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState("");
+  const [printReceiptOrder, setPrintReceiptOrder] = useState<Order | null>(null);
 
   useEffect(() => {
     fetchStoreOrders();
@@ -201,9 +204,21 @@ export const StoreQueue: React.FC = () => {
                             setSelectedOrder(order);
                             setCheckedItems({});
                           }}
-                          className="px-2.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-lg font-semibold text-[11px] transition-colors"
+                          className="px-2 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-lg font-semibold text-[11px] transition-colors"
                         >
-                          View Ticket
+                          View
+                        </button>
+
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPrintReceiptOrder(order);
+                          }}
+                          className="px-2 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg font-semibold text-[11px] flex items-center space-x-1 transition-colors shadow-xs"
+                          title="Print Stockout Receipt"
+                        >
+                          <Printer className="h-3 w-3" />
+                          <span>Print</span>
                         </button>
                       </div>
                     </div>
@@ -251,11 +266,11 @@ export const StoreQueue: React.FC = () => {
               )}
 
               <button
-                onClick={() => window.print()}
+                onClick={() => setPrintReceiptOrder(selectedOrder)}
                 className="px-4 py-2.5 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl font-semibold text-xs flex items-center space-x-1.5 transition-all shadow-md"
               >
                 <Printer className="h-3.5 w-3.5" />
-                <span>Print Pick Ticket</span>
+                <span>Print Stockout Receipt</span>
               </button>
             </div>
           </div>
@@ -296,6 +311,51 @@ export const StoreQueue: React.FC = () => {
                 })}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Pop-up Stockout Receipt Modal */}
+      {printReceiptOrder && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-[200] animate-fadeIn">
+          <div className="bg-white rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-2xl animate-scaleUp">
+            <div className="flex justify-between items-center pb-3 border-b border-zinc-100">
+              <div className="flex items-center space-x-2">
+                <Printer className="h-5 w-5 text-emerald-600" />
+                <h3 className="font-bold text-base text-zinc-900">Stockout Receipt Pop-up</h3>
+              </div>
+              <button
+                onClick={() => setPrintReceiptOrder(null)}
+                className="p-1 text-zinc-400 hover:text-zinc-600 rounded-lg hover:bg-zinc-100 transition-colors"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="p-3 bg-zinc-50 rounded-xl max-h-[450px] overflow-y-auto border border-zinc-100 flex justify-center">
+              <ThermalReceipt
+                order={{
+                  ...printReceiptOrder,
+                  amountPaid: printReceiptOrder.amountPaid ?? printReceiptOrder.totalAmount,
+                }}
+              />
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <button
+                onClick={() => window.print()}
+                className="flex-1 py-3 gradient-primary text-white rounded-xl font-bold text-xs shadow-md glow-primary flex items-center justify-center space-x-2 transition-all active:scale-[0.98]"
+              >
+                <Printer className="h-4 w-4" />
+                <span>Print Receipt / Pick Ticket</span>
+              </button>
+              <button
+                onClick={() => setPrintReceiptOrder(null)}
+                className="px-5 py-3 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl font-semibold text-xs transition-colors"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}
