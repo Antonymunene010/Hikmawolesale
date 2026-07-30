@@ -48,6 +48,7 @@ export const ReturnProcessor: React.FC<ReturnProcessorProps> = ({ isOpen, onClos
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [returnItems, setReturnItems] = useState<ReturnSelection[]>([]);
   const [reason, setReason] = useState("");
+  const [restockItems, setRestockItems] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resultMessage, setResultMessage] = useState("");
@@ -131,6 +132,7 @@ export const ReturnProcessor: React.FC<ReturnProcessorProps> = ({ isOpen, onClos
     try {
       const payload = {
         reason: reason.trim(),
+        restockItems,
         items: selectedReturnItems.map((item) => ({
           orderItemId: item.orderItemId,
           productId: item.productId,
@@ -331,6 +333,24 @@ export const ReturnProcessor: React.FC<ReturnProcessorProps> = ({ isOpen, onClos
                 />
               </div>
 
+              {/* Restock Inventory Option Checkbox */}
+              <label className="flex items-center space-x-3 p-3 bg-zinc-50 hover:bg-zinc-100/80 rounded-xl cursor-pointer transition-colors border border-zinc-200/80">
+                <input
+                  type="checkbox"
+                  checked={restockItems}
+                  onChange={(e) => setRestockItems(e.target.checked)}
+                  className="h-4 w-4 accent-amber-600 rounded cursor-pointer shrink-0"
+                />
+                <div>
+                  <span className="text-xs font-bold text-zinc-900 block">Restock returned items back to inventory</span>
+                  <span className="text-[10px] text-zinc-500 font-medium block">
+                    {restockItems
+                      ? "Items will be added back to stock count"
+                      : "Unchecked: Items are damaged/broken and will be written off (not restocked)"}
+                  </span>
+                </div>
+              </label>
+
               {selectedReturnItems.length > 0 && (
                 <div className="p-3.5 bg-amber-50 rounded-xl space-y-1.5 animate-fadeIn">
                   <div className="text-xs font-bold text-amber-900">Refund Summary</div>
@@ -346,7 +366,11 @@ export const ReturnProcessor: React.FC<ReturnProcessorProps> = ({ isOpen, onClos
                   </div>
                   <div className="text-[10px] text-amber-600 flex items-center space-x-1 mt-1">
                     <Package className="h-3 w-3" />
-                    <span>Stock will be restored for {selectedReturnItems.length} item(s)</span>
+                    <span>
+                      {restockItems
+                        ? `Stock will be restored for ${selectedReturnItems.length} item(s)`
+                        : `Items will NOT be added to stock (Damaged Write-off)`}
+                    </span>
                   </div>
                 </div>
               )}

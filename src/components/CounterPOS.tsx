@@ -593,19 +593,39 @@ export const CounterPOS: React.FC = () => {
                         </div>
                       </div>
 
-                      <button
-                        onClick={() => addToCart(product)}
-                        disabled={outOfStock}
-                        className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
-                          outOfStock
-                            ? "bg-zinc-100 text-zinc-300 cursor-not-allowed"
-                            : inCart
-                            ? "gradient-primary text-white shadow-xs glow-primary"
-                            : "bg-zinc-900 text-white hover:bg-zinc-800"
-                        }`}
-                      >
-                        {outOfStock ? "Unavailable" : inCart ? `In Cart (${inCart.quantity})` : "+ Add"}
-                      </button>
+                      {outOfStock ? (
+                        <button
+                          disabled
+                          className="px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-100 text-zinc-300 cursor-not-allowed"
+                        >
+                          Unavailable
+                        </button>
+                      ) : inCart ? (
+                        <div className="flex items-center space-x-1.5 bg-emerald-50 p-1 rounded-xl border border-emerald-200/60">
+                          <button
+                            onClick={() => updateQuantity(product.id, -1)}
+                            className="p-1 hover:bg-white text-emerald-800 rounded-lg transition-colors shadow-2xs"
+                            title="Decrease quantity"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="px-2 font-mono text-xs font-black text-emerald-900">{inCart.quantity}</span>
+                          <button
+                            onClick={() => updateQuantity(product.id, 1)}
+                            className="p-1 hover:bg-white text-emerald-800 rounded-lg transition-colors shadow-2xs"
+                            title="Increase quantity"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => addToCart(product)}
+                          className="px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 transition-all shadow-xs"
+                        >
+                          + Add
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -620,11 +640,15 @@ export const CounterPOS: React.FC = () => {
         {cartPanelContent}
       </div>
 
-      {/* Fixed Mobile Floating Bottom Cart Bar */}
+      {/* Fixed Persistent Mobile & Quick Floating Cart Bar */}
       {cart.length > 0 && (
-        <div className="lg:hidden fixed bottom-5 inset-x-4 z-[100] animate-slideUp max-w-md mx-auto">
+        <div className="fixed bottom-5 inset-x-4 z-[100] animate-slideUp max-w-md mx-auto">
           <button
-            onClick={() => setIsMobileCartOpen(true)}
+            onClick={() => {
+              setIsMobileCartOpen(true);
+              const cartElem = document.getElementById("cart-panel");
+              if (cartElem) cartElem.scrollIntoView({ behavior: "smooth" });
+            }}
             className="w-full py-3.5 px-5 gradient-primary text-white rounded-2xl font-bold text-xs flex items-center justify-between shadow-2xl glow-primary active:scale-[0.98] transition-all border border-white/20"
           >
             <div className="flex items-center space-x-2.5">
@@ -632,8 +656,8 @@ export const CounterPOS: React.FC = () => {
                 <ShoppingBag className="h-4 w-4" />
               </div>
               <div className="text-left">
-                <div className="font-bold text-xs">View Cart ({totalCartCount} Items)</div>
-                <div className="text-[10px] text-emerald-100 font-medium">Tap to open checkout drawer</div>
+                <div className="font-bold text-xs">Active Cart ({totalCartCount} Items)</div>
+                <div className="text-[10px] text-emerald-100 font-medium">Click to view checkout drawer</div>
               </div>
             </div>
 

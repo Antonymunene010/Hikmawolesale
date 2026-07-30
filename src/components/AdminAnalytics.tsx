@@ -47,12 +47,27 @@ interface AuditEntry {
   createdAt: string;
 }
 
+interface StaffPerformance {
+  staffId: string;
+  staffName: string;
+  staffEmail: string;
+  staffRole: string;
+  ordersCount: number;
+  totalSales: number;
+  totalCashCollected: number;
+  totalMpesaCollected: number;
+  totalCreditIssued: number;
+  lastOrderAt: string | null;
+}
+
 interface AdminAnalyticsProps {
   onNavigate?: (tab: string) => void;
 }
 
 export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) => {
+  const [timeframe, setTimeframe] = useState<"today" | "week" | "month" | "all">("today");
   const [stats, setStats] = useState<Stats | null>(null);
+  const [staffPerformance, setStaffPerformance] = useState<StaffPerformance[]>([]);
   const [lowStockProducts, setLowStockProducts] = useState<Product[]>([]);
   const [recentOrders, setRecentOrders] = useState<RecentOrder[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
@@ -63,22 +78,53 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
 
   useEffect(() => {
     fetchAnalyticsData();
-  }, []);
+  }, [timeframe]);
+
+  const getDateRangeParams = () => {
+    const now = new Date();
+    let dateFrom = "";
+    const dateTo = now.toISOString().split("T")[0];
+
+    if (timeframe === "today") {
+      dateFrom = dateTo;
+    } else if (timeframe === "week") {
+      const weekAgo = new Date(now);
+      weekAgo.setDate(weekAgo.getDate() - 7);
+      dateFrom = weekAgo.toISOString().split("T")[0];
+    } else if (timeframe === "month") {
+      const monthAgo = new Date(now);
+      monthAgo.setDate(monthAgo.getDate() - 30);
+      dateFrom = monthAgo.toISOString().split("T")[0];
+    }
+
+    return { dateFrom, dateTo };
+  };
 
   const fetchAnalyticsData = async () => {
     setLoading(true);
     try {
-      const [resOrders, resCust, resProd, resAudit] = await Promise.all([
-        fetch("/api/orders"),
+      const { dateFrom, dateTo } = getDateRangeParams();
+      const orderParams = new URLSearchParams();
+      if (dateFrom) orderParams.set("dateFrom", dateFrom);
+      if (dateTo && timeframe !== "all") orderParams.set("dateTo", dateTo);
+
+      const staffParams = new URLSearchParams();
+      if (dateFrom) staffParams.set("dateFrom", dateFrom);
+      if (dateTo && timeframe !== "all") staffParams.set("dateTo", dateTo);
+
+      const [resOrders, resCust, resProd, resAudit, resStaff] = await Promise.all([
+        fetch(`/api/orders?${orderParams.toString()}`),
         fetch("/api/customers"),
         fetch("/api/products"),
         fetch("/api/audit-logs?limit=50"),
+        fetch(`/api/analytics/staff-performance?${staffParams.toString()}`),
       ]);
 
       const dataOrders = await resOrders.json();
       const dataCust = await resCust.json();
       const dataProd = await resProd.json();
       const dataAudit = await resAudit.json();
+      const dataStaff = await resStaff.json();
 
       const orders: RecentOrder[] = dataOrders.orders || [];
       const customers = dataCust.customers || [];
@@ -92,8 +138,8 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
         .filter((o: any) => o.paymentMethod === "MPESA")
         .reduce((sum: number, o: any) => sum + (o.totalAmount || 0), 0);
       const creditRev = orders
-        .filter((o: any) => o.paymentMethod === "CREDIT")
-        .reduce((sum: number, o: any) => sum + (o.totalAmount || 0), 0);
+        .filter((o: any) => o.paymentMethod === "CREDIT" || o.paymentMethod === "SPLIT")
+        .reduce((sum: number, o: any) => sum + Math.max(0, (o.totalAmount || 0) - (o.amountPaid || 0)), 0);
 
       const urgentLow = products.filter((p) => p.stockQuantity <= p.reorderLevel);
 
@@ -107,6 +153,7 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
         lowStockCount: urgentLow.length,
       });
 
+      setStaffPerformance(dataStaff.staffPerformance || []);
       setLowStockProducts(urgentLow);
       setRecentOrders(orders.slice(0, 10));
       setAuditLogs(dataAudit.logs || []);
@@ -166,7 +213,7 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
 
   return (
     <div className="max-w-7xl mx-auto p-4 space-y-6">
-      {/* Header Card (Clean, borderless, no green left accent or top badge per Screenshot 3) */}
+      {/* Header Card */}
       <div className="card p-6 space-y-5 animate-fadeIn">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="space-y-1">
@@ -174,13 +221,32 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
             <p className="text-xs text-zinc-400 font-medium">Real-Time Wholesale Sales, Till Balances & Business Operations · Lamu Town</p>
           </div>
 
-          <button
-            onClick={fetchAnalyticsData}
-            className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Refresh Live Data</span>
-          </button>
+          <div className="flex items-center space-x-2">
+            {/* Configurable Sales Timeframe Filter */}
+            <div className="flex bg-zinc-100 p-1 rounded-xl">
+              {(["today", "week", "month", "all"] as const).map((tf) => (
+                <button
+                  key={tf}
+                  onClick={() => setTimeframe(tf)}
+                  className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
+                    timeframe === tf
+                      ? "gradient-primary text-white shadow-xs"
+                      : "text-zinc-600 hover:text-zinc-900"
+                  }`}
+                >
+                  {tf === "today" ? "Daily" : tf === "week" ? "7 Days" : tf === "month" ? "30 Days" : "All Time"}
+                </button>
+              ))}
+            </div>
+
+            <button
+              onClick={fetchAnalyticsData}
+              className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
 
         {/* Quick Action Buttons */}
@@ -336,6 +402,66 @@ export const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ onNavigate }) =>
                 <div className="text-xl font-extrabold text-amber-700 font-mono">{formatCurrency(stats.creditRevenue)}</div>
                 <div className="text-[11px] text-amber-600 font-medium">Charged to approved customer ledgers</div>
               </div>
+            </div>
+          </div>
+
+          {/* Cashier Sales Performance Breakdown Widget */}
+          <div className="card p-6 space-y-4 animate-fadeIn delay-3">
+            <div className="flex justify-between items-center pb-3 border-b border-zinc-100">
+              <div className="flex items-center space-x-2">
+                <User className="h-5 w-5 text-blue-600" />
+                <h3 className="font-bold text-sm text-zinc-900">Cashier Sales Performance Breakdown</h3>
+              </div>
+              <span className="text-xs font-semibold bg-blue-50 text-blue-700 px-3 py-1 rounded-full uppercase">
+                Per-Cashier Totals ({timeframe})
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs table-clean">
+                <thead className="bg-zinc-50 text-zinc-500 font-semibold uppercase text-[10px]">
+                  <tr>
+                    <th className="p-3">Cashier / Staff</th>
+                    <th className="p-3 text-center">Role</th>
+                    <th className="p-3 text-center">Orders</th>
+                    <th className="p-3 text-right">Cash</th>
+                    <th className="p-3 text-right">M-Pesa</th>
+                    <th className="p-3 text-right">Credit</th>
+                    <th className="p-3 text-right">Total Revenue</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {staffPerformance.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="p-6 text-center text-zinc-400">No cashier sales recorded for this period.</td>
+                    </tr>
+                  ) : (
+                    staffPerformance.map((staff) => (
+                      <tr key={staff.staffId} className="hover:bg-zinc-50/80 transition-colors">
+                        <td className="p-3 font-semibold text-zinc-900">{staff.staffName}</td>
+                        <td className="p-3 text-center">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700 uppercase">
+                            {staff.staffRole}
+                          </span>
+                        </td>
+                        <td className="p-3 text-center font-mono font-bold">{staff.ordersCount}</td>
+                        <td className="p-3 text-right font-mono font-semibold text-emerald-600">
+                          {formatCurrency(staff.totalCashCollected)}
+                        </td>
+                        <td className="p-3 text-right font-mono font-semibold text-purple-600">
+                          {formatCurrency(staff.totalMpesaCollected)}
+                        </td>
+                        <td className="p-3 text-right font-mono font-semibold text-amber-600">
+                          {formatCurrency(staff.totalCreditIssued)}
+                        </td>
+                        <td className="p-3 text-right font-mono font-bold text-zinc-900">
+                          {formatCurrency(staff.totalSales)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
 

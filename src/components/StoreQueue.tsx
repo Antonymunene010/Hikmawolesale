@@ -30,6 +30,7 @@ export const StoreQueue: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     fetchStoreOrders();
@@ -66,9 +67,16 @@ export const StoreQueue: React.FC = () => {
     }
   };
 
-  const pendingOrders = orders.filter((o) => o.status === "PENDING");
-  const processingOrders = orders.filter((o) => o.status === "PROCESSING");
-  const packedOrders = orders.filter((o) => o.status === "PACKED");
+  const filteredOrders = orders.filter(
+    (o) =>
+      o.orderNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      o.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      o.customerPhone.includes(searchQuery)
+  );
+
+  const pendingOrders = filteredOrders.filter((o) => o.status === "PENDING");
+  const processingOrders = filteredOrders.filter((o) => o.status === "PROCESSING");
+  const packedOrders = filteredOrders.filter((o) => o.status === "PACKED");
 
   const toggleItemCheck = (itemId: string) => {
     setCheckedItems((prev) => ({ ...prev, [itemId]: !prev[itemId] }));
@@ -82,25 +90,34 @@ export const StoreQueue: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto p-4 space-y-6">
-      {/* Top Banner */}
-      <div className="card p-5 flex items-center justify-between animate-fadeIn">
+      {/* Top Banner & Search */}
+      <div className="card p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-fadeIn">
         <div className="flex items-center space-x-3.5">
           <div className="gradient-primary text-white p-3 rounded-xl shadow-sm">
             <Warehouse className="h-6 w-6" />
           </div>
           <div>
             <h2 className="text-base font-bold text-zinc-900">Store & Warehouse Pick Queue</h2>
-            <p className="text-xs text-zinc-400 font-medium">Lamu Central Warehouse</p>
+            <p className="text-xs text-zinc-400 font-medium">Lamu Central Warehouse · Fast Order Packing</p>
           </div>
         </div>
 
-        <button
-          onClick={fetchStoreOrders}
-          className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-colors"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          <span>Refresh</span>
-        </button>
+        <div className="flex items-center space-x-2 w-full sm:w-auto">
+          <input
+            type="text"
+            placeholder="Filter order # or customer..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="px-3.5 py-2 input-clean text-xs font-medium text-zinc-900 w-full sm:w-60"
+          />
+          <button
+            onClick={fetchStoreOrders}
+            className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-colors shrink-0"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {/* Queue Columns */}
@@ -109,7 +126,7 @@ export const StoreQueue: React.FC = () => {
           const ColIcon = col.icon;
           return (
             <div key={col.title} className={`card overflow-hidden flex flex-col animate-fadeIn delay-${colIdx + 1}`}>
-              <div className="px-5 py-4 flex justify-between items-center">
+              <div className="px-5 py-4 flex justify-between items-center border-b border-zinc-100">
                 <div className="flex items-center space-x-2">
                   <span className={`text-xs font-bold badge-dot ${col.dotClass}`}>{col.title}</span>
                   <span className="text-xs font-semibold bg-zinc-100 text-zinc-600 px-2 py-0.5 rounded-full">{col.orders.length}</span>
@@ -117,35 +134,77 @@ export const StoreQueue: React.FC = () => {
                 <ColIcon className="h-4 w-4 text-zinc-400" />
               </div>
 
-              <div className="p-3 space-y-2.5 flex-1 max-h-[550px] overflow-y-auto">
+              <div className="p-3 space-y-3 flex-1 max-h-[600px] overflow-y-auto">
                 {col.orders.length === 0 ? (
                   <div className="text-center py-10 text-zinc-400 text-xs font-medium">No orders.</div>
                 ) : (
                   col.orders.map((order) => (
                     <div
                       key={order.id}
-                      onClick={() => {
-                        setSelectedOrder(order);
-                        setCheckedItems({});
-                      }}
-                      className={`p-4 rounded-xl cursor-pointer transition-all card-interactive ${
+                      className={`p-4 rounded-xl transition-all card-interactive flex flex-col justify-between space-y-3 ${
                         selectedOrder?.id === order.id
-                          ? "outline-emerald-500 shadow-lg"
+                          ? "outline-emerald-500 shadow-lg border-emerald-500"
                           : ""
                       }`}
                       style={{ boxShadow: selectedOrder?.id === order.id ? undefined : "0 1px 4px rgba(0,0,0,0.05)" }}
                     >
-                      <div className="flex justify-between items-start mb-1.5">
-                        <span className="font-mono font-bold text-xs text-zinc-900">{order.orderNumber}</span>
-                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${col.statusClass}`}>
-                          {col.statusLabel}
-                        </span>
+                      <div
+                        onClick={() => {
+                          setSelectedOrder(order);
+                          setCheckedItems({});
+                        }}
+                        className="space-y-1.5 cursor-pointer"
+                      >
+                        <div className="flex justify-between items-start">
+                          <span className="font-mono font-bold text-xs text-zinc-900">{order.orderNumber}</span>
+                          <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${col.statusClass}`}>
+                            {col.statusLabel}
+                          </span>
+                        </div>
+                        <div className="text-xs font-semibold text-zinc-800">{order.customerName}</div>
+                        <div className="text-[11px] text-zinc-400">{formatDate(order.createdAt)}</div>
+                        <div className="mt-1 text-xs font-semibold text-zinc-900 flex justify-between pt-2 border-t border-zinc-100/80">
+                          <span>{order.items.length} Items</span>
+                          <span className="font-mono">{formatCurrency(order.totalAmount)}</span>
+                        </div>
                       </div>
-                      <div className="text-xs font-semibold text-zinc-800">{order.customerName}</div>
-                      <div className="text-[11px] text-zinc-400">{formatDate(order.createdAt)}</div>
-                      <div className="mt-2 text-xs font-semibold text-zinc-900 flex justify-between pt-2 border-t border-zinc-100/80">
-                        <span>{order.items.length} Items</span>
-                        <span className="font-mono">{formatCurrency(order.totalAmount)}</span>
+
+                      {/* Direct Fast Action Buttons */}
+                      <div className="pt-2 border-t border-zinc-100 flex gap-2">
+                        {order.status === "PENDING" && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateOrderStatus(order.id, "PROCESSING");
+                            }}
+                            className="flex-1 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-bold text-[11px] transition-all shadow-xs"
+                          >
+                            Start Pick
+                          </button>
+                        )}
+
+                        {order.status === "PROCESSING" && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateOrderStatus(order.id, "PACKED");
+                            }}
+                            className="flex-1 py-2 gradient-primary text-white rounded-lg font-bold text-[11px] transition-all shadow-xs glow-primary"
+                          >
+                            Mark Packed
+                          </button>
+                        )}
+
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedOrder(order);
+                            setCheckedItems({});
+                          }}
+                          className="px-2.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-lg font-semibold text-[11px] transition-colors"
+                        >
+                          View Ticket
+                        </button>
                       </div>
                     </div>
                   ))

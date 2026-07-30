@@ -11,7 +11,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
 
     const { id: orderId } = await params;
-    const { items, reason } = await req.json();
+    const { items, reason, restockItems = true } = await req.json();
 
     if (!items || !items.length) {
       return NextResponse.json({ error: "At least one item is required for a return" }, { status: 400 });
@@ -24,7 +24,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     // Verify order exists
     const order = await db.order.findUnique({
       where: { id: orderId },
-      include: { items: true, customer: true },
+      include: { items: true, customer: true, createdBy: true },
     });
 
     if (!order) {
@@ -77,6 +77,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       });
     }
 
+    const shouldRestock = Boolean(restockItems);
+
     // Execute return in a transaction
     const newReturn = await db.$transaction(async (tx) => {
       // Create Return record
@@ -94,12 +96,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         include: { items: true },
       });
 
-      // Restore stock for each returned item
-      for (const item of returnItemsData) {
-        await tx.product.update({
-          where: { id: item.productId },
-          data: { stockQuantity: { increment: item.quantity } },
-        });
+      // Restore stock for each returned item ONLY if restockItems is true
+      if (shouldRestock) {
+        for (const item of returnItemsData) {
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { stockQuantity: { increment: item.quantity } },
+          });
+        }
       }
 
       // If the order was on credit or split, reduce the customer's credit balance
@@ -127,7 +131,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       }
 
       // Update order amounts
-      const newTotal = order.totalAmount - totalRefund;
+      const newTotal = Math.max(0, order.totalAmount - totalRefund);
       const newAmountPaid = Math.min(order.amountPaid, newTotal);
 
       await tx.order.update({
@@ -142,19 +146,25 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       return createdReturn;
     });
 
+    const isDifferentCashier = dbUser.id !== order.createdById;
+    const cashierNote = isDifferentCashier
+      ? ` (Processed by ${dbUser.name}, original order created by ${order.createdBy?.name || "another staff"})`
+      : "";
+    const restockNote = shouldRestock ? "Restocked to inventory: YES" : "Restocked to inventory: NO (Damaged Write-off)";
+
     // Write to audit log
     await createAuditLog(
       dbUser.id,
       dbUser.name,
       dbUser.role,
       "RETURN_PROCESSED",
-      `Processed return on Order #${order.orderNumber} for KES ${totalRefund.toLocaleString()} refund. Reason: '${reason.trim()}'`
+      `Processed return on Order #${order.orderNumber} for KES ${totalRefund.toLocaleString()} refund. ${restockNote}. Reason: '${reason.trim()}'${cashierNote}`
     );
 
     return NextResponse.json({
       success: true,
       return: newReturn,
-      message: `Return processed. ${returnItemsData.length} item(s) refunded. KES ${totalRefund.toLocaleString()} total.`,
+      message: `Return processed. KES ${totalRefund.toLocaleString()} total refund. ${shouldRestock ? "Items restocked to stock." : "Items marked as damaged write-off (not restocked)."}${cashierNote}`,
     });
   } catch (error: any) {
     console.error("Process return error:", error);

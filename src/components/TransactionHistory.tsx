@@ -37,6 +37,7 @@ interface TransactionHistoryProps {
 export const TransactionHistory: React.FC<TransactionHistoryProps> = ({ userId, userRole }) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isCompactView, setIsCompactView] = useState(true);
 
   // Selected Order for Detail Modal
   const [selectedOrderDetail, setSelectedOrderDetail] = useState<Order | null>(null);
@@ -231,66 +232,92 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({ userId, 
         })}
       </div>
 
-      {/* Filters Bar */}
-      <div className="card p-4 flex flex-wrap gap-3 items-center animate-fadeIn">
-        <div className="flex items-center space-x-1.5 text-xs font-semibold text-zinc-600">
-          <Calendar className="h-3.5 w-3.5 text-zinc-400" />
-          <span>Period:</span>
-        </div>
-        <div className="flex space-x-1.5">
-          {(["today", "week", "month", "all"] as const).map((range) => (
-            <button
-              key={range}
-              onClick={() => setDateRange(range)}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                dateRange === range
-                  ? "gradient-primary text-white shadow-xs"
-                  : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
-              }`}
-            >
-              {range === "today" ? "Today" : range === "week" ? "7 Days" : range === "month" ? "30 Days" : "All Time"}
-            </button>
-          ))}
+      {/* Filters & View Mode Bar */}
+      <div className="card p-4 flex flex-wrap gap-3 items-center justify-between animate-fadeIn">
+        <div className="flex flex-wrap gap-3 items-center">
+          <div className="flex items-center space-x-1.5 text-xs font-semibold text-zinc-600">
+            <Calendar className="h-3.5 w-3.5 text-zinc-400" />
+            <span>Period:</span>
+          </div>
+          <div className="flex space-x-1.5">
+            {(["today", "week", "month", "all"] as const).map((range) => (
+              <button
+                key={range}
+                onClick={() => setDateRange(range)}
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                  dateRange === range
+                    ? "gradient-primary text-white shadow-xs"
+                    : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
+                }`}
+              >
+                {range === "today" ? "Today" : range === "week" ? "7 Days" : range === "month" ? "30 Days" : "All Time"}
+              </button>
+            ))}
+          </div>
+
+          <div className="h-5 w-px bg-zinc-200 hidden sm:block" />
+
+          <div className="flex items-center space-x-1.5 text-xs font-semibold text-zinc-600">
+            <Filter className="h-3.5 w-3.5 text-zinc-400" />
+            <span>Status:</span>
+          </div>
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            className="text-xs p-2 input-clean font-medium text-zinc-900"
+          >
+            <option value="ALL">All Status</option>
+            <option value="PENDING">Pending</option>
+            <option value="PROCESSING">Processing</option>
+            <option value="PACKED">Packed</option>
+            <option value="DELIVERED">Delivered</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select>
         </div>
 
-        <div className="h-5 w-px bg-zinc-200 hidden sm:block" />
-
-        <div className="flex items-center space-x-1.5 text-xs font-semibold text-zinc-600">
-          <Filter className="h-3.5 w-3.5 text-zinc-400" />
-          <span>Status:</span>
+        {/* View Density Toggle (Compact Rows vs Full View) */}
+        <div className="flex bg-zinc-100 p-1 rounded-xl">
+          <button
+            onClick={() => setIsCompactView(true)}
+            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
+              isCompactView
+                ? "bg-white text-zinc-900 shadow-xs"
+                : "text-zinc-500 hover:text-zinc-800"
+            }`}
+          >
+            Compact Table
+          </button>
+          <button
+            onClick={() => setIsCompactView(false)}
+            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
+              !isCompactView
+                ? "bg-white text-zinc-900 shadow-xs"
+                : "text-zinc-500 hover:text-zinc-800"
+            }`}
+          >
+            Detailed View
+          </button>
         </div>
-        <select
-          value={filterStatus}
-          onChange={(e) => setFilterStatus(e.target.value)}
-          className="text-xs p-2 input-clean font-medium text-zinc-900"
-        >
-          <option value="ALL">All Status</option>
-          <option value="PENDING">Pending</option>
-          <option value="PROCESSING">Processing</option>
-          <option value="PACKED">Packed</option>
-          <option value="DELIVERED">Delivered</option>
-          <option value="CANCELLED">Cancelled</option>
-        </select>
       </div>
 
       {/* Transactions Table */}
       <div className="card overflow-hidden animate-fadeIn">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[800px] table-clean">
-            <thead className="bg-zinc-50 text-zinc-500 font-semibold uppercase text-[10px] whitespace-nowrap">
+            <thead className="bg-zinc-50 text-zinc-500 font-semibold uppercase text-[10px] whitespace-nowrap border-b border-zinc-100">
               <tr>
-                <th className="p-4">Order #</th>
-                <th className="p-4">Customer</th>
-                <th className="p-4 text-center">Items</th>
-                <th className="p-4 text-right">Total</th>
-                <th className="p-4 text-right">Paid</th>
-                <th className="p-4 text-center">Payment</th>
-                <th className="p-4 text-center">Status</th>
-                {userRole === "ADMIN" && <th className="p-4">Served By</th>}
-                <th className="p-4">Date & Time</th>
+                <th className={isCompactView ? "py-2.5 px-3" : "p-4"}>Order #</th>
+                <th className={isCompactView ? "py-2.5 px-3" : "p-4"}>Customer</th>
+                <th className={isCompactView ? "py-2.5 px-3 text-center" : "p-4 text-center"}>Items</th>
+                <th className={isCompactView ? "py-2.5 px-3 text-right" : "p-4 text-right"}>Total</th>
+                <th className={isCompactView ? "py-2.5 px-3 text-right" : "p-4 text-right"}>Paid</th>
+                <th className={isCompactView ? "py-2.5 px-3 text-center" : "p-4 text-center"}>Payment</th>
+                <th className={isCompactView ? "py-2.5 px-3 text-center" : "p-4 text-center"}>Status</th>
+                {userRole === "ADMIN" && <th className={isCompactView ? "py-2.5 px-3" : "p-4"}>Served By</th>}
+                <th className={isCompactView ? "py-2.5 px-3" : "p-4"}>Date & Time</th>
               </tr>
             </thead>
-            <tbody className="font-medium">
+            <tbody className="font-medium divide-y divide-zinc-50">
               {loading ? (
                 <tr>
                   <td colSpan={9} className="p-12 text-center text-zinc-400">Loading transactions...</td>
@@ -306,34 +333,40 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({ userId, 
                     onClick={() => setSelectedOrderDetail(order)}
                     className="cursor-pointer transition-colors hover:bg-zinc-50/80"
                   >
-                    <td className="p-4 font-mono font-semibold text-zinc-900 whitespace-nowrap">{order.orderNumber}</td>
-                    <td className="p-4">
-                      <div className="font-semibold text-zinc-900">{order.customerName}</div>
-                      <div className="text-[11px] text-zinc-400 font-mono">{order.customerPhone}</div>
+                    <td className={`${isCompactView ? "py-2 px-3 text-xs" : "p-4"} font-mono font-bold text-zinc-900 whitespace-nowrap`}>
+                      {order.orderNumber}
                     </td>
-                    <td className="p-4 text-center font-semibold text-zinc-900">{order.items.length}</td>
-                    <td className="p-4 text-right font-bold text-zinc-900 font-mono whitespace-nowrap">
+                    <td className={isCompactView ? "py-2 px-3" : "p-4"}>
+                      <div className="font-semibold text-zinc-900 leading-tight">{order.customerName}</div>
+                      {!isCompactView && <div className="text-[11px] text-zinc-400 font-mono">{order.customerPhone}</div>}
+                    </td>
+                    <td className={`${isCompactView ? "py-2 px-3" : "p-4"} text-center font-bold text-zinc-900 font-mono`}>
+                      {order.items.length}
+                    </td>
+                    <td className={`${isCompactView ? "py-2 px-3" : "p-4"} text-right font-bold text-zinc-900 font-mono whitespace-nowrap`}>
                       {formatCurrency(order.totalAmount)}
                     </td>
-                    <td className="p-4 text-right font-semibold text-emerald-600 font-mono whitespace-nowrap">
+                    <td className={`${isCompactView ? "py-2 px-3" : "p-4"} text-right font-semibold text-emerald-600 font-mono whitespace-nowrap`}>
                       {formatCurrency(order.amountPaid)}
                     </td>
-                    <td className="p-4 text-center whitespace-nowrap">
-                      <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full uppercase ${paymentColor(order.paymentMethod)}`}>
+                    <td className={`${isCompactView ? "py-2 px-3" : "p-4"} text-center whitespace-nowrap`}>
+                      <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase ${paymentColor(order.paymentMethod)}`}>
                         {order.paymentMethod === "SPLIT" ? "CASH+CREDIT" : order.paymentMethod}
                       </span>
                     </td>
-                    <td className="p-4 text-center whitespace-nowrap">
-                      <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full uppercase ${statusColor(order.status)}`}>
+                    <td className={`${isCompactView ? "py-2 px-3" : "p-4"} text-center whitespace-nowrap`}>
+                      <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase ${statusColor(order.status)}`}>
                         {order.status}
                       </span>
                     </td>
                     {userRole === "ADMIN" && (
-                      <td className="p-4 text-xs text-zinc-500 font-medium whitespace-nowrap">
+                      <td className={`${isCompactView ? "py-2 px-3" : "p-4"} text-xs text-zinc-500 font-medium whitespace-nowrap`}>
                         {order.createdBy?.name || "—"}
                       </td>
                     )}
-                    <td className="p-4 text-xs text-zinc-400 whitespace-nowrap">{formatDate(order.createdAt)}</td>
+                    <td className={`${isCompactView ? "py-2 px-3" : "p-4"} text-xs text-zinc-400 whitespace-nowrap`}>
+                      {formatDate(order.createdAt)}
+                    </td>
                   </tr>
                 ))
               )}
