@@ -38,7 +38,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({ user }) => {
 
   return (
     <div className="min-h-screen bg-white flex flex-col font-sans">
-      {/* Sidebar Shell */}
+      {/* Sidebar Layout Shell */}
       <Sidebar
         user={user}
         activeTab={activeTab}
